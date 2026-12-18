@@ -1,0 +1,956 @@
+import * as THREE from 'three';
+import {
+  createBeveledBoxGeometry,
+  createCanvasSignTexture,
+  createContactShadow,
+  createFacetedMesh,
+  roundRect,
+  seededRandom,
+} from './lowPolyUtils.js';
+
+/**
+ * Reusable Detailed Indonesian School Architectural Components & Campus Props
+ * ---------------------------------------------------------------------------
+ * Strictly flat-shaded faceted low-poly cozy diorama style (no photographic textures),
+ * composite multi-part THREE.Group silhouettes with grounded bottom-center pivots.
+ */
+
+/**
+ * Authentic Indonesian hip roof (atap limasan) with stepped white fascia (lisplang),
+ * angled hip rafters (jurai), sculpted ridge beam (nok), and decorative end finials.
+ */
+export function createHipRoof(width, height, depth, colorHex, seed = 500, ridgeColorHex = null) {
+  const g = new THREE.Group();
+  const swapped = width > depth;
+  const w = swapped ? depth : width;
+  const d = swapped ? width : depth;
+  const hw = w / 2;
+  const hd = d / 2;
+  const hr = Math.max(0.25, hd - hw * 0.72);
+  const ridgeCol = ridgeColorHex ?? colorHex;
+
+  const inner = new THREE.Group();
+  if (swapped) inner.rotation.y = Math.PI / 2;
+  g.add(inner);
+
+  // Two-tier stepped white fascia molding (lisplang bertingkat)
+  const fasciaMain = createFacetedMesh(
+    new THREE.BoxGeometry(w + 0.14, 0.24, d + 0.14),
+    0xF8FAFC,
+    { variance: 0.015, seed: seed + 1, roughness: 0.85 },
+  );
+  fasciaMain.position.y = -0.10;
+  const fasciaUnder = createFacetedMesh(
+    new THREE.BoxGeometry(w - 0.12, 0.14, d - 0.12),
+    0xE2E8F0,
+    { variance: 0.015, seed: seed + 2, roughness: 0.88 },
+  );
+  fasciaUnder.position.y = -0.26;
+  inner.add(fasciaMain, fasciaUnder);
+
+  const A = [-hw, 0, -hd];
+  const B = [hw, 0, -hd];
+  const C = [hw, 0, hd];
+  const D = [-hw, 0, hd];
+  const R1 = [0, height, -hr];
+  const R2 = [0, height, hr];
+
+  const positions = new Float32Array([
+    ...B, ...A, ...R1,
+    ...D, ...C, ...R2,
+    ...C, ...B, ...R1,
+    ...C, ...R1, ...R2,
+    ...A, ...D, ...R2,
+    ...A, ...R2, ...R1,
+  ]);
+  const roofGeo = new THREE.BufferGeometry();
+  roofGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  roofGeo.computeVertexNormals();
+
+  const roofMesh = createFacetedMesh(roofGeo, colorHex, {
+    variance: 0.045,
+    seed: seed + 3,
+    roughness: 0.86,
+  });
+  inner.add(roofMesh);
+
+  // Sculpted ridge beam (nok / bubungan) + 2 decorative end finials (mahkota atap)
+  const ridgeCap = createFacetedMesh(
+    new THREE.BoxGeometry(0.28, 0.20, hr * 2 + 0.26),
+    ridgeCol,
+    { variance: 0.025, seed: seed + 4, roughness: 0.8 },
+  );
+  ridgeCap.position.set(0, height + 0.04, 0);
+  inner.add(ridgeCap);
+
+  [-hr, hr].forEach((rz, idx) => {
+    const finial = createFacetedMesh(new THREE.OctahedronGeometry(0.18, 0), 0xF8FAFC, {
+      variance: 0.02,
+      seed: seed + 5 + idx,
+    });
+    finial.position.set(0, height + 0.22, rz);
+    inner.add(finial);
+  });
+
+  // 4 Diagonal hip tile ridges (jurai atap) from each corner to the ridge ends
+  const hipPairs = [
+    [A, R1],
+    [B, R1],
+    [C, R2],
+    [D, R2],
+  ];
+  const up = new THREE.Vector3(0, 1, 0);
+  hipPairs.forEach(([p0, p1], idx) => {
+    const v0 = new THREE.Vector3(p0[0], p0[1], p0[2]);
+    const v1 = new THREE.Vector3(p1[0], p1[1], p1[2]);
+    const dir = new THREE.Vector3().subVectors(v1, v0);
+    const len = dir.length();
+    const hip = createFacetedMesh(new THREE.BoxGeometry(0.16, len, 0.16), ridgeCol, {
+      variance: 0.02,
+      seed: seed + 10 + idx,
+    });
+    hip.position.copy(v0).addScaledVector(dir, 0.5);
+    hip.position.y += 0.04;
+    hip.quaternion.setFromUnitVectors(up, dir.normalize());
+    inner.add(hip);
+  });
+
+  return g;
+}
+
+/**
+ * Authentic multi-pane Indonesian school window with concrete rain hood canopy (topi-topi),
+ * window sill, upper ventilation louvers (bovenlicht/jalusi), dark frame & crisp white mullions.
+ * Local orientation: window sits in YZ plane facing +X/-X (rotate Y by PI/2 for front/back walls).
+ */
+export function createSchoolWindow(width, height, seed = 600, withCanopy = true) {
+  const g = new THREE.Group();
+
+  // Outer dark aluminum/timber frame
+  const frame = createFacetedMesh(new THREE.BoxGeometry(0.16, height, width), 0x334155, {
+    variance: 0.02,
+    seed,
+  });
+  g.add(frame);
+
+  // Sky-tinted reflective glass pane
+  const glass = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, height - 0.18, width - 0.18),
+    new THREE.MeshStandardMaterial({
+      color: 0xBAE6FD,
+      roughness: 0.2,
+      metalness: 0.15,
+      flatShading: true,
+    }),
+  );
+  g.add(glass);
+
+  // Upper ventilation transom bar (bovenlicht) + subtle louver slats
+  const mullionMat = new THREE.MeshStandardMaterial({ color: 0xF8FAFC, flatShading: true });
+  const hBar = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.08, width - 0.12), mullionMat);
+  hBar.position.y = height * 0.20;
+  g.add(hBar);
+
+  const louver = new THREE.Mesh(
+    new THREE.BoxGeometry(0.20, 0.04, width - 0.18),
+    new THREE.MeshStandardMaterial({ color: 0x64748B, flatShading: true }),
+  );
+  louver.position.y = height * 0.34;
+  g.add(louver);
+
+  const panes = Math.max(2, Math.round(width / 1.05));
+  for (let i = 1; i < panes; i++) {
+    const vz = -width / 2 + (i / panes) * width;
+    const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.20, height - 0.14, 0.075), mullionMat);
+    vBar.position.z = vz;
+    g.add(vBar);
+  }
+
+  // Concrete bottom window sill (ambang jendela)
+  const sill = createFacetedMesh(new THREE.BoxGeometry(0.32, 0.10, width + 0.18), 0xE2E8F0, {
+    variance: 0.015,
+    seed: seed + 1,
+  });
+  sill.position.set(0.05, -height / 2 - 0.04, 0);
+  g.add(sill);
+
+  // Concrete rain hood canopy (topi-topi jendela)
+  if (withCanopy) {
+    const hood = createFacetedMesh(new THREE.BoxGeometry(0.46, 0.11, width + 0.24), 0xE2E8F0, {
+      variance: 0.02,
+      seed: seed + 2,
+    });
+    hood.position.set(0.14, height / 2 + 0.08, 0);
+    hood.rotation.z = -0.08;
+    g.add(hood);
+  }
+
+  return g;
+}
+
+/**
+ * Framed Indonesian wooden school door with inset panels, brass lever handle, and upper transom window.
+ */
+export function createSchoolDoor(seed = 650, roomLabel = null) {
+  const g = new THREE.Group();
+
+  const frame = createFacetedMesh(new THREE.BoxGeometry(0.18, 2.75, 1.52), 0x475569, {
+    variance: 0.02,
+    seed,
+  });
+  frame.position.y = 1.38;
+  g.add(frame);
+
+  // Main timber leaf
+  const leaf = createFacetedMesh(new THREE.BoxGeometry(0.20, 2.18, 1.28), 0x8D6346, {
+    variance: 0.03,
+    seed: seed + 1,
+  });
+  leaf.position.y = 1.12;
+  g.add(leaf);
+
+  // Inset carved panels
+  const panelTop = createFacetedMesh(new THREE.BoxGeometry(0.22, 0.72, 0.88), 0x7A5339, {
+    variance: 0.025,
+    seed: seed + 2,
+  });
+  panelTop.position.y = 1.62;
+  const panelBot = createFacetedMesh(new THREE.BoxGeometry(0.22, 0.72, 0.88), 0x7A5339, {
+    variance: 0.025,
+    seed: seed + 3,
+  });
+  panelBot.position.y = 0.68;
+  g.add(panelTop, panelBot);
+
+  // Upper glass transom above door
+  const transom = new THREE.Mesh(
+    new THREE.BoxGeometry(0.21, 0.34, 1.26),
+    new THREE.MeshStandardMaterial({ color: 0xBAE6FD, roughness: 0.22, flatShading: true }),
+  );
+  transom.position.y = 2.48;
+  g.add(transom);
+
+  // Brass lever handle
+  const handle = createFacetedMesh(new THREE.BoxGeometry(0.28, 0.06, 0.16), 0xF59E0B, {
+    seed: seed + 4,
+    metalness: 0.45,
+    roughness: 0.35,
+  });
+  handle.position.set(0, 1.06, 0.44);
+  g.add(handle);
+
+  // Optional classroom number plaque above the door (e.g. X-A, XI-B)
+  if (roomLabel) {
+    const plaqueTex = createCanvasSignTexture(160, 72, (ctx, w, h) => {
+      ctx.fillStyle = '#0F2044';
+      roundRect(ctx, 4, 4, w - 8, h - 8, 12);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = '800 36px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(roomLabel, w / 2, h / 2 + 2);
+    });
+    const plaque = new THREE.Mesh(
+      new THREE.BoxGeometry(0.08, 0.36, 0.82),
+      [
+        new THREE.MeshBasicMaterial({ map: plaqueTex }),
+        new THREE.MeshBasicMaterial({ map: plaqueTex }),
+        new THREE.MeshStandardMaterial({ color: 0x0F2044, flatShading: true }),
+        new THREE.MeshStandardMaterial({ color: 0x0F2044, flatShading: true }),
+        new THREE.MeshStandardMaterial({ color: 0x0F2044, flatShading: true }),
+        new THREE.MeshStandardMaterial({ color: 0x0F2044, flatShading: true }),
+      ],
+    );
+    plaque.position.set(0.04, 2.98, 0);
+    g.add(plaque);
+  }
+
+  return g;
+}
+
+/**
+ * Outdoor wall-mounted AC condenser box with fan grill & brackets.
+ */
+export function createAcOutdoorUnit(seed = 680) {
+  const g = new THREE.Group();
+  const box = createFacetedMesh(createBeveledBoxGeometry(0.42, 0.62, 0.84, 0.02), 0xF1F5F9, {
+    variance: 0.02,
+    seed,
+  });
+  g.add(box);
+
+  const fanGrill = createFacetedMesh(new THREE.CylinderGeometry(0.22, 0.22, 0.06, 10), 0x334155, {
+    seed: seed + 1,
+  });
+  fanGrill.rotation.z = Math.PI / 2;
+  fanGrill.position.set(0.20, 0, -0.10);
+  g.add(fanGrill);
+
+  const badge = new THREE.Mesh(
+    new THREE.BoxGeometry(0.04, 0.14, 0.18),
+    new THREE.MeshBasicMaterial({ color: 0x64748B }),
+  );
+  badge.position.set(0.21, 0.12, 0.24);
+  g.add(badge);
+
+  // Metal mounting L-brackets
+  [-0.32, 0.32].forEach((bz) => {
+    const br = createFacetedMesh(new THREE.BoxGeometry(0.46, 0.06, 0.06), 0x64748B, {
+      seed: seed + 2,
+    });
+    br.position.set(-0.02, -0.34, bz);
+    g.add(br);
+  });
+
+  return g;
+}
+
+/**
+ * School corridor wall bulletin board (MADING) with colorful pinned posters.
+ */
+export function createWallNoticeBoard(seed = 690) {
+  const g = new THREE.Group();
+  const frame = createFacetedMesh(new THREE.BoxGeometry(0.10, 1.05, 1.55), 0x8B5A3C, {
+    variance: 0.025,
+    seed,
+  });
+  const cork = createFacetedMesh(new THREE.BoxGeometry(0.11, 0.88, 1.38), 0xDFC498, {
+    variance: 0.02,
+    seed: seed + 1,
+  });
+  g.add(frame, cork);
+
+  const flyerCols = [0xFEF08A, 0xBFDBFE, 0xFBCFE8, 0xBBF7D0];
+  const flyerPos = [
+    [0.18, -0.38],
+    [0.16, 0.06],
+    [0.18, 0.44],
+    [-0.20, -0.22],
+    [-0.18, 0.28],
+  ];
+  flyerPos.forEach(([py, pz], idx) => {
+    const flyer = new THREE.Mesh(
+      new THREE.BoxGeometry(0.125, 0.28, 0.26),
+      new THREE.MeshBasicMaterial({ color: flyerCols[idx % flyerCols.length] }),
+    );
+    flyer.position.set(0, py, pz);
+    g.add(flyer);
+  });
+  return g;
+}
+
+/**
+ * Potted veranda plant (terracotta pot + layered faceted shrub).
+ */
+export function createPottedPlant(scale = 1, seed = 710) {
+  const g = new THREE.Group();
+  const pot = createFacetedMesh(
+    new THREE.CylinderGeometry(0.28 * scale, 0.20 * scale, 0.42 * scale, 7),
+    0xC96846,
+    { variance: 0.03, seed },
+  );
+  pot.position.y = 0.21 * scale;
+  const rim = createFacetedMesh(
+    new THREE.CylinderGeometry(0.31 * scale, 0.30 * scale, 0.08 * scale, 7),
+    0xB65638,
+    { variance: 0.02, seed: seed + 1 },
+  );
+  rim.position.y = 0.42 * scale;
+  const bush1 = createFacetedMesh(
+    new THREE.IcosahedronGeometry(0.34 * scale, 0),
+    0x4FB368,
+    { variance: 0.05, seed: seed + 2 },
+  );
+  bush1.position.y = 0.68 * scale;
+  const bush2 = createFacetedMesh(
+    new THREE.IcosahedronGeometry(0.24 * scale, 0),
+    0x66C77A,
+    { variance: 0.05, seed: seed + 3 },
+  );
+  bush2.position.set(0.14 * scale, 0.86 * scale, 0.08 * scale);
+  g.add(pot, rim, bush1, bush2);
+  return g;
+}
+
+/**
+ * Cozy wooden courtyard park bench (bangku taman sekolah).
+ */
+export function createParkBench(seed = 720) {
+  const g = new THREE.Group();
+  g.add(createContactShadow(2.2, 0.95, 'rect', 0.65));
+
+  // Iron frame legs
+  [-0.82, 0.82].forEach((lx, idx) => {
+    const legF = createFacetedMesh(new THREE.BoxGeometry(0.08, 0.46, 0.08), 0x1E293B, { seed: seed + idx });
+    legF.position.set(lx, 0.23, 0.24);
+    const legB = createFacetedMesh(new THREE.BoxGeometry(0.08, 0.90, 0.08), 0x1E293B, { seed: seed + 2 + idx });
+    legB.position.set(lx, 0.45, -0.24);
+    const bar = createFacetedMesh(new THREE.BoxGeometry(0.08, 0.06, 0.56), 0x1E293B, { seed: seed + 4 + idx });
+    bar.position.set(lx, 0.44, 0);
+    g.add(legF, legB, bar);
+  });
+
+  // Wooden seat slats
+  [-0.14, 0.04, 0.22].forEach((sz, idx) => {
+    const slat = createFacetedMesh(new THREE.BoxGeometry(1.96, 0.055, 0.14), 0xB4784B, {
+      variance: 0.03,
+      seed: seed + 10 + idx,
+    });
+    slat.position.set(0, 0.48, sz);
+    g.add(slat);
+  });
+
+  // Backrest slats
+  [0.68, 0.85].forEach((by, idx) => {
+    const slat = createFacetedMesh(new THREE.BoxGeometry(1.96, 0.12, 0.055), 0xA66B3E, {
+      variance: 0.03,
+      seed: seed + 15 + idx,
+    });
+    slat.position.set(0, by, -0.22);
+    slat.rotation.x = -0.14;
+    g.add(slat);
+  });
+
+  return g;
+}
+
+/**
+ * Indonesian school dual recycling trash bin pair (Organik hijau + Anorganik kuning).
+ */
+export function createTrashBinPair(seed = 740) {
+  const g = new THREE.Group();
+  g.add(createContactShadow(1.3, 0.75, 'rect', 0.6));
+
+  const stand = createFacetedMesh(new THREE.BoxGeometry(1.12, 0.08, 0.42), 0x334155, { seed });
+  stand.position.y = 0.04;
+  g.add(stand);
+
+  [
+    [-0.28, 0x22C55E],
+    [0.28, 0xF59E0B],
+  ].forEach(([bx, col], idx) => {
+    const body = createFacetedMesh(new THREE.BoxGeometry(0.42, 0.66, 0.36), col, {
+      variance: 0.03,
+      seed: seed + 1 + idx,
+    });
+    body.position.set(bx, 0.40, 0);
+    const lid = createFacetedMesh(new THREE.BoxGeometry(0.46, 0.14, 0.40), col, {
+      variance: 0.025,
+      seed: seed + 3 + idx,
+    });
+    lid.position.set(bx, 0.78, 0);
+    const slot = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.08, 0.04),
+      new THREE.MeshBasicMaterial({ color: 0x0F172A }),
+    );
+    slot.position.set(bx, 0.78, 0.20);
+    g.add(body, lid, slot);
+  });
+
+  return g;
+}
+
+/**
+ * Cozy low-poly campus lamppost (lampu taman sekolah).
+ */
+export function createCampusLamp(seed = 755) {
+  const g = new THREE.Group();
+  g.add(createContactShadow(0.7, 0.7, 'circle', 0.6));
+
+  const base = createFacetedMesh(new THREE.CylinderGeometry(0.14, 0.20, 0.35, 6), 0x334155, { seed });
+  base.position.y = 0.175;
+  const pole = createFacetedMesh(new THREE.CylinderGeometry(0.055, 0.075, 3.3, 6), 0x1E293B, {
+    seed: seed + 1,
+  });
+  pole.position.y = 1.9;
+  const lantern = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.24, 0),
+    new THREE.MeshBasicMaterial({ color: 0xFEF3C7 }),
+  );
+  lantern.position.y = 3.65;
+  const cap = createFacetedMesh(new THREE.ConeGeometry(0.32, 0.22, 6), 0x1E293B, { seed: seed + 2 });
+  cap.position.y = 3.92;
+  g.add(base, pole, lantern, cap);
+  return g;
+}
+
+/**
+ * Low-poly schoolyard basketball hoop (ring basket) for the central courtyard.
+ */
+export function createBasketballHoop(seed = 770) {
+  const g = new THREE.Group();
+  g.add(createContactShadow(1.3, 1.3, 'rect', 0.65));
+
+  const base = createFacetedMesh(new THREE.BoxGeometry(0.95, 0.42, 0.95), 0x475569, { seed });
+  base.position.y = 0.21;
+  const post = createFacetedMesh(new THREE.BoxGeometry(0.16, 3.25, 0.16), 0x1E293B, { seed: seed + 1 });
+  post.position.y = 1.95;
+  const arm = createFacetedMesh(new THREE.BoxGeometry(0.14, 0.14, 0.95), 0x1E293B, { seed: seed + 2 });
+  arm.position.set(0, 3.45, 0.45);
+
+  const board = createFacetedMesh(new THREE.BoxGeometry(1.75, 1.12, 0.08), 0xF8FAFC, { seed: seed + 3 });
+  board.position.set(0, 3.48, 0.92);
+  const redBox = new THREE.Mesh(
+    new THREE.BoxGeometry(0.68, 0.48, 0.095),
+    new THREE.MeshBasicMaterial({ color: 0xDC2626 }),
+  );
+  redBox.position.set(0, 3.32, 0.92);
+  const innerWhite = new THREE.Mesh(
+    new THREE.BoxGeometry(0.54, 0.36, 0.10),
+    new THREE.MeshBasicMaterial({ color: 0xF8FAFC }),
+  );
+  innerWhite.position.set(0, 3.32, 0.92);
+
+  const rim = new THREE.Mesh(
+    new THREE.TorusGeometry(0.26, 0.032, 5, 10),
+    new THREE.MeshBasicMaterial({ color: 0xF97316 }),
+  );
+  rim.rotation.x = Math.PI / 2;
+  rim.position.set(0, 3.08, 1.24);
+
+  const net = createFacetedMesh(
+    new THREE.CylinderGeometry(0.24, 0.14, 0.42, 7, 1, true),
+    0xFFFFFF,
+    { seed: seed + 4, side: THREE.DoubleSide },
+  );
+  net.position.set(0, 2.86, 1.24);
+
+  g.add(base, post, arm, board, redBox, innerWhite, rim, net);
+  return g;
+}
+
+/**
+ * Authentic Indonesian 2-story school outdoor concrete staircase (tangga luar lantai 2).
+ */
+export function createExternalStaircase(seed = 785) {
+  const g = new THREE.Group();
+  const steps = 12;
+  const totalH = 3.85;
+  const totalLen = 4.6;
+  const stepH = totalH / steps;
+  const stepD = totalLen / steps;
+
+  for (let i = 0; i < steps; i++) {
+    const h = stepH * (i + 1);
+    const step = createFacetedMesh(new THREE.BoxGeometry(1.55, h, stepD + 0.03), 0xE2E8F0, {
+      variance: 0.02,
+      seed: seed + i,
+    });
+    step.position.set(0, h / 2, -totalLen / 2 + stepD * (i + 0.5));
+    g.add(step);
+  }
+
+  // Diagonal handrail along outer edge
+  const p0 = new THREE.Vector3(-0.74, 0.95, -totalLen / 2);
+  const p1 = new THREE.Vector3(-0.74, totalH + 0.95, totalLen / 2);
+  const dir = new THREE.Vector3().subVectors(p1, p0);
+  const rail = createFacetedMesh(new THREE.BoxGeometry(0.08, dir.length(), 0.08), 0x334155, {
+    seed: seed + 20,
+  });
+  rail.position.copy(p0).addScaledVector(dir, 0.5);
+  rail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  g.add(rail);
+
+  for (let p = 0; p < 4; p++) {
+    const frac = p / 3;
+    const post = createFacetedMesh(new THREE.BoxGeometry(0.07, 0.96, 0.07), 0x475569, {
+      seed: seed + 25 + p,
+    });
+    post.position.set(-0.74, frac * totalH + 0.48, -totalLen / 2 + frac * totalLen);
+    g.add(post);
+  }
+
+  return g;
+}
+
+/**
+ * Authentic Indonesian School Security Post (POS SATPAM) beside the front gate.
+ */
+export function createSecurityPost(seed = 795) {
+  const g = new THREE.Group();
+  g.add(createContactShadow(3.6, 3.2, 'rect', 0.72));
+
+  const body = createFacetedMesh(createBeveledBoxGeometry(2.8, 2.65, 2.4, 0.04), 0xFFFBF2, {
+    variance: 0.02,
+    seed,
+  });
+  body.position.y = 1.325;
+  g.add(body);
+
+  const plinth = createFacetedMesh(new THREE.BoxGeometry(2.88, 0.55, 2.48), 0xCBD5E1, {
+    variance: 0.02,
+    seed: seed + 1,
+  });
+  plinth.position.y = 0.28;
+  g.add(plinth);
+
+  const win = createSchoolWindow(1.55, 1.05, seed + 2, true);
+  win.rotation.y = Math.PI / 2;
+  win.position.set(0, 1.55, 1.22);
+  g.add(win);
+
+  const roof = createHipRoof(3.5, 1.05, 3.1, 0x26345E, seed + 5, 0x172142);
+  roof.position.y = 2.75;
+  g.add(roof);
+
+  const signTex = createCanvasSignTexture(256, 72, (ctx, w, h) => {
+    ctx.fillStyle = '#0F2044';
+    roundRect(ctx, 4, 4, w - 8, h - 8, 12);
+    ctx.fill();
+    ctx.fillStyle = '#FACC15';
+    ctx.font = '800 32px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('POS SATPAM', w / 2, h / 2 + 2);
+  });
+  const sign = new THREE.Mesh(
+    new THREE.PlaneGeometry(1.75, 0.48),
+    new THREE.MeshBasicMaterial({ map: signTex }),
+  );
+  sign.position.set(0, 2.42, 1.26);
+  g.add(sign);
+
+  return g;
+}
+
+/**
+ * Detailed Low-Poly Indonesian Tree (flared trunk + rich multi-layered faceted canopy).
+ */
+export function createLowPolyTree(scale = 1, variant = 0, seed = 100) {
+  const g = new THREE.Group();
+  g.add(createContactShadow(2.5 * scale, 2.5 * scale, 'circle', 0.72));
+
+  const trunk = createFacetedMesh(
+    new THREE.CylinderGeometry(0.18 * scale, 0.34 * scale, 1.9 * scale, 6),
+    0x8B5A3C,
+    { variance: 0.04, seed },
+  );
+  trunk.position.y = 0.95 * scale;
+  g.add(trunk);
+
+  // Small flared root buttress
+  const roots = createFacetedMesh(
+    new THREE.CylinderGeometry(0.28 * scale, 0.46 * scale, 0.34 * scale, 6),
+    0x784B30,
+    { variance: 0.035, seed: seed + 1 },
+  );
+  roots.position.y = 0.17 * scale;
+  g.add(roots);
+
+  const greens = [0x4FB368, 0x3D9E5C, 0x62C370, 0x56B870];
+  const baseGreen = greens[variant % greens.length];
+
+  if (variant % 2 === 0) {
+    // 4-tier layered faceted tropical cypress / pine tree
+    for (let i = 0; i < 4; i++) {
+      const r = (1.42 - i * 0.24) * scale;
+      const h = (1.38 - i * 0.12) * scale;
+      const cone = createFacetedMesh(new THREE.ConeGeometry(r, h, 7), baseGreen, {
+        variance: 0.055,
+        seed: seed + 4 + i * 11,
+      });
+      cone.position.y = (1.82 + i * 0.78) * scale;
+      cone.rotation.y = i * 0.55;
+      g.add(cone);
+    }
+  } else {
+    // Rich 5-cluster faceted leafy shade tree (pohon peneduh sekolah)
+    const clusters = [
+      [0, 2.55, 0, 1.18, baseGreen],
+      [0.68, 2.15, 0.34, 0.86, 0x66C77A],
+      [-0.64, 2.22, -0.28, 0.82, 0x45A862],
+      [0.18, 2.20, -0.64, 0.76, 0x52B76E],
+      [-0.24, 3.08, 0.22, 0.72, 0x74D184],
+    ];
+    clusters.forEach(([cx, cy, cz, cr, col], idx) => {
+      const c = createFacetedMesh(new THREE.IcosahedronGeometry(cr * scale, 0), col, {
+        variance: 0.055,
+        seed: seed + 5 + idx,
+      });
+      c.position.set(cx * scale, cy * scale, cz * scale);
+      g.add(c);
+    });
+  }
+  return g;
+}
+
+/**
+ * Rich schoolyard flower bed with beveled stone curb, dark soil, shrubs & layered blossoms.
+ */
+export function createFlowerBed(width, depth, seed = 200) {
+  const g = new THREE.Group();
+  const rand = seededRandom(seed);
+
+  const curb = createFacetedMesh(
+    createBeveledBoxGeometry(width, 0.26, depth, 0.035),
+    0xE6DED2,
+    { variance: 0.03, seed },
+  );
+  curb.position.y = 0.13;
+  g.add(curb);
+
+  const soil = createFacetedMesh(
+    new THREE.BoxGeometry(width - 0.26, 0.16, depth - 0.26),
+    0x6C513D,
+    { variance: 0.04, seed: seed + 1 },
+  );
+  soil.position.y = 0.20;
+  g.add(soil);
+
+  const flowerColors = [0xF472B6, 0xFBBF24, 0xFB7185, 0xA78BFA, 0xFEF08A, 0xF97316];
+  const bushCount = Math.max(6, Math.floor((width * depth) / 1.1));
+  for (let i = 0; i < bushCount; i++) {
+    const fx = (rand() - 0.5) * (width - 0.65);
+    const fz = (rand() - 0.5) * (depth - 0.65);
+    const bush = createFacetedMesh(
+      new THREE.IcosahedronGeometry(0.28 + rand() * 0.15, 0),
+      i % 2 === 0 ? 0x4CA964 : 0x5EC074,
+      { variance: 0.05, seed: seed + 10 + i },
+    );
+    bush.position.set(fx, 0.38, fz);
+    g.add(bush);
+
+    const blossom = createFacetedMesh(
+      new THREE.OctahedronGeometry(0.125, 0),
+      flowerColors[i % flowerColors.length],
+      { variance: 0.04, seed: seed + 50 + i },
+    );
+    blossom.position.set(fx, 0.60, fz);
+    g.add(blossom);
+  }
+  return g;
+}
+
+/**
+ * Detailed Low-Poly Indonesian Scooter/Motorbike (rims, fairing, seat, headlight, taillight, mirrors, exhaust).
+ */
+export function createLowPolyMotorbike(colorHex, seed = 300) {
+  const g = new THREE.Group();
+  g.add(createContactShadow(0.95, 1.95, 'circle', 0.72));
+
+  // Wheels + metallic silver hubs
+  const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.14, 8);
+  wheelGeo.rotateZ(Math.PI / 2);
+  const hubGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.155, 6);
+  hubGeo.rotateZ(Math.PI / 2);
+
+  [0.58, -0.56].forEach((wz, idx) => {
+    const w = createFacetedMesh(wheelGeo.clone(), 0x1E293B, { variance: 0.02, seed: seed + idx });
+    w.position.set(0, 0.28, wz);
+    const hub = createFacetedMesh(hubGeo.clone(), 0xCBD5E1, {
+      seed: seed + 10 + idx,
+      metalness: 0.45,
+      roughness: 0.35,
+    });
+    hub.position.set(0, 0.28, wz);
+    g.add(w, hub);
+  });
+
+  // Step-through scooter fairing body + seat
+  const body = createFacetedMesh(
+    createBeveledBoxGeometry(0.42, 0.34, 1.24, 0.03),
+    colorHex,
+    { variance: 0.035, seed: seed + 2 },
+  );
+  body.position.set(0, 0.56, -0.05);
+  g.add(body);
+
+  const seat = createFacetedMesh(
+    createBeveledBoxGeometry(0.36, 0.14, 0.68, 0.02),
+    0x273043,
+    { variance: 0.02, seed: seed + 3 },
+  );
+  seat.position.set(0, 0.78, -0.22);
+  g.add(seat);
+
+  // Front shield, headlight & handlebars with side mirrors
+  const front = createFacetedMesh(
+    createBeveledBoxGeometry(0.40, 0.60, 0.24, 0.025),
+    colorHex,
+    { variance: 0.03, seed: seed + 4 },
+  );
+  front.position.set(0, 0.72, 0.44);
+  front.rotation.x = -0.18;
+  g.add(front);
+
+  const headlight = new THREE.Mesh(
+    new THREE.BoxGeometry(0.22, 0.12, 0.06),
+    new THREE.MeshBasicMaterial({ color: 0xFEF9C3 }),
+  );
+  headlight.position.set(0, 0.90, 0.55);
+  const taillight = new THREE.Mesh(
+    new THREE.BoxGeometry(0.20, 0.10, 0.06),
+    new THREE.MeshBasicMaterial({ color: 0xEF4444 }),
+  );
+  taillight.position.set(0, 0.68, -0.68);
+
+  const handle = createFacetedMesh(new THREE.BoxGeometry(0.64, 0.06, 0.06), 0x334155, {
+    variance: 0.02,
+    seed: seed + 5,
+  });
+  handle.position.set(0, 1.04, 0.40);
+
+  [-0.26, 0.26].forEach((mx) => {
+    const mirror = createFacetedMesh(new THREE.BoxGeometry(0.11, 0.08, 0.04), 0x1E293B, {
+      seed: seed + 6,
+    });
+    mirror.position.set(mx, 1.15, 0.38);
+    g.add(mirror);
+  });
+
+  // Side exhaust pipe
+  const exhaust = createFacetedMesh(new THREE.CylinderGeometry(0.055, 0.065, 0.58, 6), 0x475569, {
+    seed: seed + 7,
+    metalness: 0.4,
+    roughness: 0.4,
+  });
+  exhaust.rotation.x = Math.PI / 2 - 0.18;
+  exhaust.position.set(0.24, 0.38, -0.34);
+
+  g.add(headlight, taillight, handle, exhaust);
+  return g;
+}
+
+/**
+ * Detailed Low-Poly Server Rack (chassis, caster wheels, purple tech trim,
+ * 7 blinking server blades, network switch, patch panel & ventilation grills).
+ */
+export function createServerRack(seed = 800) {
+  const g = new THREE.Group();
+  g.add(createContactShadow(1.38, 1.28, 'rect', 0.85));
+
+  // Caster feet at base
+  [[-0.36, -0.32], [0.36, -0.32], [-0.36, 0.32], [0.36, 0.32]].forEach(([wx, wz], idx) => {
+    const foot = createFacetedMesh(new THREE.CylinderGeometry(0.065, 0.065, 0.08, 6), 0x0F172A, {
+      seed: seed + 90 + idx,
+    });
+    foot.position.set(wx, 0.04, wz);
+    g.add(foot);
+  });
+
+  // Main chassis (~0.94m wide x 2.04m tall x 0.88m deep)
+  const chassis = createFacetedMesh(
+    createBeveledBoxGeometry(0.94, 2.04, 0.88, 0.03),
+    0x1E293B,
+    { variance: 0.03, seed, roughness: 0.62, metalness: 0.24 },
+  );
+  chassis.position.y = 1.08;
+  g.add(chassis);
+
+  // Side accent strips (Edtekno brand purple/indigo tech detailing)
+  [-0.48, 0.48].forEach((sx, idx) => {
+    const strip = createFacetedMesh(new THREE.BoxGeometry(0.03, 1.85, 0.08), 0x6D28D9, {
+      seed: seed + 95 + idx,
+    });
+    strip.position.set(sx, 1.08, 0.38);
+    g.add(strip);
+  });
+
+  // Top crown + dual exhaust fan rings
+  const topTrim = createFacetedMesh(
+    createBeveledBoxGeometry(0.98, 0.12, 0.92, 0.02),
+    0x312E81,
+    { variance: 0.03, seed: seed + 1, roughness: 0.5 },
+  );
+  topTrim.position.y = 2.12;
+  g.add(topTrim);
+
+  [-0.22, 0.22].forEach((fx, idx) => {
+    const fan = createFacetedMesh(new THREE.CylinderGeometry(0.16, 0.16, 0.05, 8), 0x0F172A, {
+      seed: seed + 2 + idx,
+    });
+    fan.position.set(fx, 2.19, 0);
+    g.add(fan);
+  });
+
+  // 7 Server blades with LED indicator strips + patch cables
+  const leds = [];
+  for (let i = 0; i < 7; i++) {
+    const blade = createFacetedMesh(
+      new THREE.BoxGeometry(0.80, 0.20, 0.05),
+      i === 6 ? 0x3730A3 : i === 0 ? 0x334155 : 0x263449,
+      { variance: 0.025, seed: seed + 10 + i, roughness: 0.48, metalness: 0.26 },
+    );
+    blade.position.set(0, 0.34 + i * 0.25, 0.44);
+    g.add(blade);
+
+    // Status LEDs (emerald & cyan & brand purple)
+    for (let j = 0; j < 3; j++) {
+      const ledMat = new THREE.MeshBasicMaterial({
+        color: j === 0 ? 0x22C55E : j === 1 ? 0x38BDF8 : 0xA855F7,
+      });
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.04, 0.02), ledMat);
+      led.position.set(-0.28 + j * 0.09, 0.34 + i * 0.25, 0.472);
+      g.add(led);
+      leds.push({ mat: ledMat, idx: i * 3 + j });
+    }
+
+    // Vent grill lines or Ethernet ports on top switch
+    const vent = createFacetedMesh(
+      new THREE.BoxGeometry(0.32, 0.075, 0.022),
+      i === 6 ? 0x38BDF8 : 0x0F172A,
+      { variance: 0.01, seed: seed + 30 + i },
+    );
+    vent.position.set(0.18, 0.34 + i * 0.25, 0.47);
+    g.add(vent);
+  }
+
+  g.userData.leds = leds;
+  return g;
+}
+
+/**
+ * Extra interior hardware for the Server Room (UPS unit, overhead cable tray, red APAR fire extinguisher).
+ */
+export function createServerRoomHardware(seed = 860) {
+  const g = new THREE.Group();
+
+  // Floor-standing UPS backup unit beside main rack
+  const ups = createFacetedMesh(createBeveledBoxGeometry(0.56, 0.92, 0.62, 0.025), 0x1E293B, {
+    variance: 0.025,
+    seed,
+  });
+  ups.position.set(-2.3, 0.64, -3.1);
+  const upsLcd = new THREE.Mesh(
+    new THREE.BoxGeometry(0.24, 0.12, 0.02),
+    new THREE.MeshBasicMaterial({ color: 0x22C55E }),
+  );
+  upsLcd.position.set(-2.3, 0.90, -2.78);
+  g.add(ups, upsLcd);
+
+  // Overhead cable ladder tray running from rack to back wall
+  const trayL = createFacetedMesh(new THREE.BoxGeometry(0.06, 0.08, 2.2), 0x64748B, { seed: seed + 1 });
+  trayL.position.set(-0.34, 3.35, -3.0);
+  const trayR = trayL.clone();
+  trayR.position.x = 0.34;
+  g.add(trayL, trayR);
+  for (let r = 0; r < 5; r++) {
+    const rung = createFacetedMesh(new THREE.BoxGeometry(0.72, 0.04, 0.06), 0x94A3B8, {
+      seed: seed + 2 + r,
+    });
+    rung.position.set(0, 3.34, -3.9 + r * 0.45);
+    g.add(rung);
+  }
+  // Color-coded bundled CAT6 cables on tray
+  [0x38BDF8, 0x6D28D9, 0x22C55E].forEach((col, idx) => {
+    const cable = createFacetedMesh(new THREE.BoxGeometry(0.10, 0.06, 2.1), col, { seed: seed + 10 + idx });
+    cable.position.set(-0.18 + idx * 0.18, 3.40, -3.0);
+    g.add(cable);
+  });
+
+  // Wall-mounted red APAR fire extinguisher on right interior wall
+  const apar = createFacetedMesh(new THREE.CylinderGeometry(0.13, 0.13, 0.62, 8), 0xDC2626, {
+    variance: 0.03,
+    seed: seed + 20,
+    roughness: 0.45,
+  });
+  apar.position.set(4.95, 1.35, -2.6);
+  const aparHead = createFacetedMesh(new THREE.CylinderGeometry(0.05, 0.08, 0.14, 6), 0x1E293B, {
+    seed: seed + 21,
+  });
+  aparHead.position.set(4.95, 1.72, -2.6);
+  g.add(apar, aparHead);
+
+  return g;
+}

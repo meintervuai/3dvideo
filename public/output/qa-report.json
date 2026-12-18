@@ -1,0 +1,271 @@
+{
+  "generatedAt": "2026-12-18T12:38:45.245Z",
+  "resolution": "1080x1920",
+  "fps": 30,
+  "totalDuration": 55,
+  "totalFrames": 1650,
+  "voStartTime": 1,
+  "coverTextClipped": false,
+  "pageErrors": [],
+  "totalCameraCollisions": 0,
+  "indoorZViolations": 0,
+  "scenes": [
+    {
+      "sceneIndex": 1,
+      "sceneId": "hook",
+      "sampleTime": 1.58,
+      "cameraPos": [
+        4.14,
+        9.14,
+        13.65
+      ],
+      "isIndoor": false,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": {
+        "left": 72,
+        "right": 1008,
+        "top": 148,
+        "bottom": 280,
+        "width": 936,
+        "height": 132
+      }
+    },
+    {
+      "sceneIndex": 2,
+      "sceneId": "masalah",
+      "sampleTime": 7.59,
+      "cameraPos": [
+        -6.54,
+        4.82,
+        10.61
+      ],
+      "isIndoor": false,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": {
+        "left": 72,
+        "right": 1008,
+        "top": 148,
+        "bottom": 280,
+        "width": 936,
+        "height": 132
+      }
+    },
+    {
+      "sceneIndex": 3,
+      "sceneId": "ide",
+      "sampleTime": 12.38,
+      "cameraPos": [
+        0.89,
+        2.42,
+        52.25
+      ],
+      "isIndoor": true,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": {
+        "left": 72,
+        "right": 1008,
+        "top": 148,
+        "bottom": 214,
+        "width": 936,
+        "height": 66
+      }
+    },
+    {
+      "sceneIndex": 4,
+      "sceneId": "masalah_baru",
+      "sampleTime": 19.23,
+      "cameraPos": [
+        7.63,
+        35.37,
+        31.13
+      ],
+      "isIndoor": false,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": {
+        "left": 72,
+        "right": 1008,
+        "top": 148,
+        "bottom": 280,
+        "width": 936,
+        "height": 132
+      }
+    },
+    {
+      "sceneIndex": 5,
+      "sceneId": "solusi",
+      "sampleTime": 23.64,
+      "cameraPos": [
+        6.02,
+        5.03,
+        -6.62
+      ],
+      "isIndoor": false,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": {
+        "left": 72,
+        "right": 1008,
+        "top": 148,
+        "bottom": 280,
+        "width": 936,
+        "height": 132
+      }
+    },
+    {
+      "sceneIndex": 6,
+      "sceneId": "wifi_sekolah",
+      "sampleTime": 28.26,
+      "cameraPos": [
+        4.58,
+        19.98,
+        22.57
+      ],
+      "isIndoor": false,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": {
+        "left": 72,
+        "right": 1008,
+        "top": 148,
+        "bottom": 214,
+        "width": 936,
+        "height": 66
+      }
+    },
+    {
+      "sceneIndex": 7,
+      "sceneId": "syaratnya",
+      "sampleTime": 31.99,
+      "cameraPos": [
+        0,
+        2.15,
+        -10.65
+      ],
+      "isIndoor": true,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": {
+        "left": 72,
+        "right": 1008,
+        "top": 148,
+        "bottom": 280,
+        "width": 936,
+        "height": 132
+      }
+    },
+    {
+      "sceneIndex": 8,
+      "sceneId": "hasilnya",
+      "sampleTime": 37.91,
+      "cameraPos": [
+        3.29,
+        3.22,
+        15.08
+      ],
+      "isIndoor": false,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": {
+        "left": 72,
+        "right": 1008,
+        "top": 148,
+        "bottom": 280,
+        "width": 936,
+        "height": 132
+      }
+    },
+    {
+      "sceneIndex": 9,
+      "sceneId": "bonus_dapodik",
+      "sampleTime": 40.59,
+      "cameraPos": [
+        0.11,
+        2.21,
+        -13.8
+      ],
+      "isIndoor": true,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": {
+        "left": 72,
+        "right": 1008,
+        "top": 148,
+        "bottom": 280,
+        "width": 936,
+        "height": 132
+      }
+    },
+    {
+      "sceneIndex": 10,
+      "sceneId": "bonus_luar",
+      "sampleTime": 44.69,
+      "cameraPos": [
+        29.42,
+        11.58,
+        53.57
+      ],
+      "isIndoor": true,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": {
+        "left": 72,
+        "right": 1008,
+        "top": 148,
+        "bottom": 280,
+        "width": 936,
+        "height": 132
+      }
+    },
+    {
+      "sceneIndex": 11,
+      "sceneId": "sekolah_anda",
+      "sampleTime": 48.95,
+      "cameraPos": [
+        -33.66,
+        2.56,
+        51.51
+      ],
+      "isIndoor": true,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": {
+        "left": 72,
+        "right": 1008,
+        "top": 148,
+        "bottom": 280,
+        "width": 936,
+        "height": 132
+      }
+    },
+    {
+      "sceneIndex": 12,
+      "sceneId": "end_card",
+      "sampleTime": 53.49,
+      "cameraPos": [
+        15.06,
+        14.27,
+        32.53
+      ],
+      "isIndoor": false,
+      "indoorZOk": true,
+      "collision": null,
+      "textClipped": false,
+      "textRect": null
+    }
+  ]
+}

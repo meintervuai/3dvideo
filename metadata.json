@@ -1,0 +1,6 @@
+{
+  "name": "Edtekno 3D Reels Studio — Server Sekolah CBT & e-Rapor",
+  "description": "Studio animasi 3D Three.js low-poly bergaya cozy diorama untuk produksi video Instagram Reels 9:16 (1080x1920, 30fps) bertema server lokal sekolah untuk CBT/ANBK, e-Rapor, dan Dapodik, lengkap dengan render Puppeteer & FFmpeg.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
