@@ -241,14 +241,24 @@ async function launchBrowser() {
     ]);
   }
 
+  // Prefer NVIDIA GLVND EGL / Vulkan ICDs on Colab T4 VMs when available
+  const nvidiaEglIcd = '/usr/share/glvnd/egl_vendor.d/10_nvidia.json';
+  const nvidiaVkIcd = '/usr/share/vulkan/icd.d/nvidia_icd.json';
+  if (fs.existsSync(nvidiaEglIcd) && !process.env.__EGL_VENDOR_LIBRARY_FILENAMES) {
+    process.env.__EGL_VENDOR_LIBRARY_FILENAMES = nvidiaEglIcd;
+  }
+  if (fs.existsSync(nvidiaVkIcd) && !process.env.VK_ICD_FILENAMES) {
+    process.env.VK_ICD_FILENAMES = nvidiaVkIcd;
+  }
+
   const gpuCandidates = [
     {
-      label: 'GPU ANGLE/Vulkan',
-      args: ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan'],
+      label: 'GPU ANGLE/EGL (NVIDIA T4)',
+      args: ['--use-gl=angle', '--use-angle=gl-egl', '--ozone-platform=headless'],
     },
     {
-      label: 'GPU ANGLE/EGL',
-      args: ['--use-gl=angle', '--use-angle=gl-egl'],
+      label: 'GPU ANGLE/Vulkan (NVIDIA T4)',
+      args: ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan'],
     },
     {
       label: 'GPU Desktop EGL',
@@ -289,8 +299,8 @@ async function openRenderPage(browser, query) {
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text());
   });
-  await page.goto(`${APP_BASE}/${query}`, { waitUntil: 'networkidle0', timeout: 30000 });
-  await page.waitForFunction(() => window.__REELS_READY__ === true, { timeout: 25000 });
+  await page.goto(`${APP_BASE}/${query}`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+  await page.waitForFunction(() => window.__REELS_READY__ === true, { timeout: 90000 });
   return { page, errors };
 }
 
@@ -402,8 +412,8 @@ async function runQaAndCover(browser) {
   return report;
 }
 
-async function renderFrameChunk(browser, chunkIdx, startFrame, endFrame, outMp4) {
-  const { page } = await openRenderPage(browser, '?render=1');
+async function renderFrameChunk(browser, chunkIdx, startFrame, endFrame, outMp4, preopenedPage = null) {
+  const page = preopenedPage || (await openRenderPage(browser, '?render=1')).page;
   const ff = spawn(
     'ffmpeg',
     [
@@ -553,16 +563,21 @@ async function runFullVideoRender(browser) {
   );
   const t0 = Date.now();
 
-  const tasks = [];
+  // Open worker pages sequentially to avoid simultaneous shader/page boot contention
+  const workerSpecs = [];
   for (let w = 0; w < workers; w++) {
     const startF = w * chunkSize;
     const endF = Math.min(TOTAL_FRAMES, startF + chunkSize);
     if (startF >= endF) break;
-    const chunkOut = path.join(TMP_DIR, `chunk_${w}.mp4`);
-    tasks.push(renderFrameChunk(browser, w, startF, endF, chunkOut));
+    const { page } = await openRenderPage(browser, '?render=1');
+    workerSpecs.push({ w, startF, endF, chunkOut: path.join(TMP_DIR, `chunk_${w}.mp4`), page });
   }
+
+  const tasks = workerSpecs.map(({ w, startF, endF, chunkOut, page }) =>
+    renderFrameChunk(browser, w, startF, endF, chunkOut, page),
+  );
   await Promise.all(tasks);
-  muxChunksToMp4(workers);
+  muxChunksToMp4(workerSpecs.length);
   console.log(`Total render time: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
 }
 
