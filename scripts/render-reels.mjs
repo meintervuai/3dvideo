@@ -194,35 +194,91 @@ function buildMixedAudio(bgmWav, mixedWav) {
   }
 }
 
-async function launchBrowser() {
-  const glArgs = GPU_MODE
-    ? [
-        '--use-gl=angle',
-        '--use-angle=gl-egl',
-        '--enable-webgl',
-        '--ignore-gpu-blocklist',
-      ]
-    : [
-        '--use-gl=angle',
-        '--use-angle=swiftshader',
-        '--enable-unsafe-swiftshader',
-        '--ignore-gpu-blocklist',
-      ];
-
-  console.log(
-    `Launching Chromium (${GPU_MODE ? 'GPU hardware EGL mode' : 'CPU SwiftShader mode'}): ${CHROME_PATH}`,
-  );
+async function launchBrowserWithGlArgs(label, glArgs) {
+  console.log(`Launching Chromium (${label}): ${CHROME_PATH}`);
   return puppeteer.launch({
     executablePath: CHROME_PATH,
     headless: true,
+    protocolTimeout: 0,
     args: [
       '--no-sandbox',
       '--disable-setuid-sandbox',
       '--disable-dev-shm-usage',
+      '--disable-background-timer-throttling',
+      '--disable-backgrounding-occluded-windows',
+      '--disable-renderer-backgrounding',
+      '--enable-webgl',
+      '--ignore-gpu-blocklist',
       ...glArgs,
       '--window-size=1080,1920',
     ],
   });
+}
+
+async function probeWebGLRenderer(browser) {
+  const page = await browser.newPage();
+  try {
+    return await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      const gl = canvas.getContext('webgl2') || canvas.getContext('webgl');
+      if (!gl) return null;
+      const ext = gl.getExtension('WEBGL_debug_renderer_info');
+      return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+    });
+  } catch {
+    return null;
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
+async function launchBrowser() {
+  if (!GPU_MODE) {
+    return launchBrowserWithGlArgs('CPU SwiftShader mode', [
+      '--use-gl=angle',
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
+    ]);
+  }
+
+  const gpuCandidates = [
+    {
+      label: 'GPU ANGLE/Vulkan',
+      args: ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan'],
+    },
+    {
+      label: 'GPU ANGLE/EGL',
+      args: ['--use-gl=angle', '--use-angle=gl-egl'],
+    },
+    {
+      label: 'GPU Desktop EGL',
+      args: ['--use-gl=egl'],
+    },
+  ];
+
+  for (const cand of gpuCandidates) {
+    let browser = null;
+    try {
+      browser = await launchBrowserWithGlArgs(cand.label, cand.args);
+      const renderer = await probeWebGLRenderer(browser);
+      if (renderer && !/swiftshader|llvmpipe|softpipe/i.test(renderer)) {
+        console.log(`Hardware WebGL active: ${renderer}`);
+        return browser;
+      }
+      console.log(`Backend ${cand.label} returned "${renderer || 'none'}", trying next...`);
+      await browser.close().catch(() => {});
+    } catch (err) {
+      console.log(`Backend ${cand.label} failed (${err.message}), trying next...`);
+      if (browser) await browser.close().catch(() => {});
+    }
+  }
+
+  console.log('No hardware WebGL backend detected; falling back safely to SwiftShader.');
+  return launchBrowserWithGlArgs('Fallback SwiftShader', [
+    '--use-gl=angle',
+    '--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader',
+  ]);
 }
 
 async function openRenderPage(browser, query) {
@@ -390,7 +446,8 @@ async function renderFrameChunk(browser, chunkIdx, startFrame, endFrame, outMp4)
     } else {
       await page.evaluate(async (sec) => {
         window.__REELS_SET_TIME__(sec);
-        await new Promise((r) => requestAnimationFrame(r));
+        // Yield a micro-tick so React flushes headline DOM without blocking on background-tab rAF throttling
+        await new Promise((r) => setTimeout(r, 0));
       }, t);
       buf = await page.screenshot({ type: 'jpeg', quality: 94 });
       if (t >= endCardStart) cachedEndCardBuf = buf;
@@ -488,7 +545,8 @@ async function runFullVideoRender(browser) {
   generateWarmAmbientBgm(bgmWav, TOTAL_DURATION);
   buildMixedAudio(bgmWav, mixedWav);
 
-  const workers = GPU_MODE ? 4 : 2;
+  const workersArg = rawArgs.find((a) => a.startsWith('--workers='));
+  const workers = workersArg ? Math.max(1, Number(workersArg.split('=')[1]) || 2) : 2;
   const chunkSize = Math.ceil(TOTAL_FRAMES / workers);
   console.log(
     `4) Rendering ${TOTAL_FRAMES} frames (1080x1920 @ ${FPS}fps) via ${workers} parallel Puppeteer workers (${GPU_MODE ? 'GPU' : 'CPU'}) -> FFmpeg...`,
