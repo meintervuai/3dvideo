@@ -62,8 +62,8 @@ export function makeFacetedMaterial(opts = {}) {
     color: 0xffffff,
     vertexColors: true,
     flatShading: true,
-    roughness: opts.roughness ?? 0.88,
-    metalness: opts.metalness ?? 0.04,
+    roughness: opts.roughness ?? 0.86,
+    metalness: opts.metalness ?? 0.05,
     emissive: opts.emissive ? new THREE.Color(opts.emissive) : new THREE.Color(0x000000),
     emissiveIntensity: opts.emissiveIntensity ?? 0,
     transparent: opts.transparent ?? false,
@@ -73,7 +73,8 @@ export function makeFacetedMaterial(opts = {}) {
 }
 
 /**
- * Convenience helper to create a flat-shaded faceted mesh with subtle per-facet tint.
+ * Convenience helper to create a flat-shaded faceted mesh with subtle per-facet tint
+ * and soft diorama shadow casting/receiving enabled by default.
  */
 export function createFacetedMesh(geometry, colorHex, opts = {}) {
   const facetedGeo = makeFacetedGeometry(
@@ -85,8 +86,8 @@ export function createFacetedMesh(geometry, colorHex, opts = {}) {
   geometry.dispose();
   const mat = makeFacetedMaterial(opts);
   const mesh = new THREE.Mesh(facetedGeo, mat);
-  mesh.castShadow = opts.castShadow ?? false;
-  mesh.receiveShadow = opts.receiveShadow ?? false;
+  mesh.castShadow = opts.castShadow ?? true;
+  mesh.receiveShadow = opts.receiveShadow ?? true;
   return mesh;
 }
 
@@ -101,8 +102,8 @@ function getCircleShadowTexture() {
   canvas.height = 128;
   const ctx = canvas.getContext('2d');
   const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
-  grad.addColorStop(0, 'rgba(20, 32, 62, 0.42)');
-  grad.addColorStop(0.58, 'rgba(20, 32, 62, 0.22)');
+  grad.addColorStop(0, 'rgba(20, 32, 62, 0.36)');
+  grad.addColorStop(0.58, 'rgba(20, 32, 62, 0.18)');
   grad.addColorStop(1, 'rgba(20, 32, 62, 0.0)');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, 128, 128);
@@ -121,7 +122,7 @@ function getRectShadowTexture() {
   // Layered soft dark-navy rounded rect for grounded diorama contact shadows
   for (let i = 0; i < 6; i++) {
     const pad = 6 + i * 3.5;
-    const alpha = 0.055 + i * 0.012;
+    const alpha = 0.048 + i * 0.01;
     ctx.fillStyle = `rgba(18, 30, 58, ${alpha.toFixed(3)})`;
     roundRect(ctx, pad, pad, 128 - pad * 2, 128 - pad * 2, 16);
     ctx.fill();
@@ -146,7 +147,7 @@ export function roundRect(ctx, x, y, w, h, r) {
  * Creates a grounded fake contact shadow ("bayangan palsu di dasar objek")
  * slightly elevated on Y to prevent Z-fighting.
  */
-export function createContactShadow(width, depth = width, shape = 'circle', opacity = 0.88) {
+export function createContactShadow(width, depth = width, shape = 'circle', opacity = 0.85) {
   const geo = new THREE.PlaneGeometry(width, depth);
   geo.rotateX(-Math.PI / 2);
   const mat = new THREE.MeshBasicMaterial({
@@ -165,18 +166,69 @@ export function createContactShadow(width, depth = width, shape = 'circle', opac
 }
 
 /**
- * Creates a warm cozy gradient sky dome (creamy sunlit horizon -> bright sky zenith).
+ * Creates a clean procedural stylized tile texture (for paving blocks, classroom keramik,
+ * or raised anti-static server room tiles) with zero photographic clutter.
+ */
+export function createTileGridTexture(baseHex, groutHex, accentHex = null, tiles = 8, repeatX = 4, repeatY = 4) {
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = baseHex;
+  ctx.fillRect(0, 0, size, size);
+
+  const step = size / tiles;
+  if (accentHex) {
+    ctx.fillStyle = accentHex;
+    for (let y = 0; y < tiles; y++) {
+      for (let x = 0; x < tiles; x++) {
+        if ((x + y) % 2 === 0) {
+          ctx.fillRect(x * step, y * step, step, step);
+        }
+      }
+    }
+  }
+
+  ctx.strokeStyle = groutHex;
+  ctx.lineWidth = 2;
+  for (let i = 0; i <= tiles; i++) {
+    const p = i * step;
+    ctx.beginPath();
+    ctx.moveTo(p, 0);
+    ctx.lineTo(p, size);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, p);
+    ctx.lineTo(size, p);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+/**
+ * Creates a warm cozy gradient sky dome with soft sunlit atmospheric halo
+ * (creamy sunlit morning horizon -> bright cerulean zenith).
  */
 export function createSkyDome(radius = 280) {
-  const geo = new THREE.SphereGeometry(radius, 24, 16);
+  const geo = new THREE.SphereGeometry(radius, 32, 20);
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      topColor: { value: new THREE.Color('#6BB7F5') },
-      midColor: { value: new THREE.Color('#CBE8FF') },
-      horizonColor: { value: new THREE.Color('#FFF4E4') },
+      topColor: { value: new THREE.Color('#5AA9F0') },
+      midColor: { value: new THREE.Color('#C4E4FF') },
+      horizonColor: { value: new THREE.Color('#FFF2DF') },
       bottomColor: { value: new THREE.Color('#F3E5D0') },
+      sunDir: { value: new THREE.Vector3(0.48, 0.56, 0.42).normalize() },
+      sunColor: { value: new THREE.Color('#FFF7DC') },
     },
     vertexShader: `
       varying vec3 vWorldPosition;
@@ -191,17 +243,22 @@ export function createSkyDome(radius = 280) {
       uniform vec3 midColor;
       uniform vec3 horizonColor;
       uniform vec3 bottomColor;
+      uniform vec3 sunDir;
+      uniform vec3 sunColor;
       varying vec3 vWorldPosition;
       void main() {
-        float h = normalize(vWorldPosition).y;
+        vec3 dir = normalize(vWorldPosition);
+        float h = dir.y;
         vec3 col;
         if (h < 0.0) {
           col = mix(horizonColor, bottomColor, clamp(-h * 3.0, 0.0, 1.0));
-        } else if (h < 0.28) {
-          col = mix(horizonColor, midColor, smoothstep(0.0, 0.28, h));
+        } else if (h < 0.26) {
+          col = mix(horizonColor, midColor, smoothstep(0.0, 0.26, h));
         } else {
-          col = mix(midColor, topColor, smoothstep(0.28, 0.85, h));
+          col = mix(midColor, topColor, smoothstep(0.26, 0.85, h));
         }
+        float sunGlow = pow(max(dot(dir, sunDir), 0.0), 10.0) * 0.28;
+        col += sunColor * sunGlow;
         gl_FragColor = vec4(col, 1.0);
       }
     `,

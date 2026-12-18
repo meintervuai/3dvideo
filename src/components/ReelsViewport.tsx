@@ -132,7 +132,7 @@ export default function ReelsViewport({
     });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = 1.06;
     renderer.setPixelRatio(
       deterministicExport ? 1 : isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2),
     );
@@ -140,7 +140,8 @@ export default function ReelsViewport({
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
-    renderer.shadowMap.enabled = false; // Cozy fake grounded contact shadows per visual brief!
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
 
     mount.innerHTML = '';
     mount.appendChild(renderer.domElement);
@@ -149,23 +150,35 @@ export default function ReelsViewport({
     const pmrem = new THREE.PMREMGenerator(renderer);
     const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     scene.environment = envTex;
-    scene.environmentIntensity = 0.42;
+    scene.environmentIntensity = 0.44;
     pmrem.dispose();
 
-    // Warm sunlit Key Light + Cool Sky/Warm Ground Hemisphere Fill + Crisp Rim Light
-    const hemiLight = new THREE.HemisphereLight(0xCBE7FF, 0xF5D9B5, 0.92);
+    // Warm sunlit Key Light with soft shadows + Cool Sky/Warm Ground Hemisphere Fill + Crisp Rim Light
+    const hemiLight = new THREE.HemisphereLight(0xD2EAFF, 0xF5D4A8, 0.86);
     hemiLight.position.set(0, 60, 0);
     scene.add(hemiLight);
 
-    const keyLight = new THREE.DirectionalLight(0xFFF3DA, 1.55);
+    const keyLight = new THREE.DirectionalLight(0xFFF0D2, 1.72);
     keyLight.position.set(34, 52, 28);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = deterministicExport ? 2048 : 1024;
+    keyLight.shadow.mapSize.height = deterministicExport ? 2048 : 1024;
+    keyLight.shadow.camera.near = 10;
+    keyLight.shadow.camera.far = 145;
+    keyLight.shadow.camera.left = -44;
+    keyLight.shadow.camera.right = 44;
+    keyLight.shadow.camera.top = 46;
+    keyLight.shadow.camera.bottom = -46;
+    keyLight.shadow.bias = -0.00045;
+    keyLight.shadow.normalBias = 0.045;
+    keyLight.shadow.radius = 2.6;
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xCFE4FF, 0.58);
+    const fillLight = new THREE.DirectionalLight(0xC8E1FF, 0.56);
     fillLight.position.set(-38, 24, 18);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0xFFE6C2, 0.72);
+    const rimLight = new THREE.DirectionalLight(0xFFE4BE, 0.68);
     rimLight.position.set(-14, 28, -42);
     scene.add(rimLight);
 

@@ -5,6 +5,7 @@ import {
   createContactShadow,
   createFacetedMesh,
   createSkyDome,
+  createTileGridTexture,
   roundRect,
   seededRandom,
 } from './lowPolyUtils.js';
@@ -12,12 +13,16 @@ import {
 import {
   createAcOutdoorUnit,
   createBasketballHoop,
+  createBasketballRack,
   createCampusLamp,
+  createClassroomCeilingSet,
   createExternalStaircase,
   createFlowerBed,
+  createGardenHedge,
   createHipRoof,
   createLowPolyMotorbike,
   createLowPolyTree,
+  createNeighborHouse,
   createParkBench,
   createPottedPlant,
   createSchoolDoor,
@@ -25,6 +30,7 @@ import {
   createSecurityPost,
   createServerRack,
   createServerRoomHardware,
+  createSidewalkCurb,
   createTrashBinPair,
   createWallNoticeBoard,
 } from './campusProps.js';
@@ -79,47 +85,100 @@ export function createSchoolCampusEnvironment(scene) {
 
   // --- EXTENDED GROUND TERRAIN (No floating void!) ---
   const meadow = createFacetedMesh(
-    new THREE.PlaneGeometry(320, 320, 24, 24),
-    0xA8DC89,
-    { variance: 0.028, seed: 12, roughness: 0.95 },
+    new THREE.PlaneGeometry(340, 340, 28, 28),
+    0xA3DA83,
+    { variance: 0.032, seed: 12, roughness: 0.96, castShadow: false },
   );
   meadow.rotation.x = -Math.PI / 2;
   meadow.position.y = -0.04;
   root.add(meadow);
 
-  // Subtle decorative hills around far horizon
-  const hillSpots = [
-    [-75, -68, 26, 9],
-    [-25, -82, 34, 11],
-    [45, -76, 30, 10],
-    [88, -32, 24, 8],
-    [-88, 12, 25, 8],
+  // Two-layer rolling tropical mountains & hillside pines around far horizon
+  const midHillSpots = [
+    [-75, -68, 28, 10],
+    [-25, -82, 36, 12],
+    [45, -76, 32, 11],
+    [88, -32, 26, 9],
+    [-88, 12, 27, 9],
   ];
-  hillSpots.forEach(([hx, hz, r, h], idx) => {
-    const hill = createFacetedMesh(new THREE.ConeGeometry(r, h, 7), 0x8ED078, {
-      variance: 0.04,
+  midHillSpots.forEach(([hx, hz, r, h], idx) => {
+    const hill = createFacetedMesh(new THREE.ConeGeometry(r, h, 7), 0x86CC70, {
+      variance: 0.045,
       seed: 20 + idx,
+      castShadow: false,
     });
     hill.position.set(hx, h * 0.42 - 0.1, hz);
     root.add(hill);
   });
 
-  // Campus main base pad (paved light cream/warm stone)
-  const campusBase = createFacetedMesh(
+  const farMountainSpots = [
+    [-110, -115, 48, 22],
+    [-45, -128, 56, 26],
+    [35, -124, 52, 24],
+    [108, -108, 46, 20],
+  ];
+  farMountainSpots.forEach(([mx, mz, r, h], idx) => {
+    const mtn = createFacetedMesh(new THREE.ConeGeometry(r, h, 8), 0x7EC088, {
+      variance: 0.035,
+      seed: 26 + idx,
+      castShadow: false,
+    });
+    mtn.position.set(mx, h * 0.44 - 0.1, mz);
+    root.add(mtn);
+  });
+
+  // Cozy floating background sky clouds (well clear of headlines & hero Internet cloud)
+  [
+    [-46, 29, -56, 1.55],
+    [42, 31, -52, 1.75],
+    [-58, 26, 12, 1.4],
+    [54, 28, 18, 1.5],
+    [8, 34, -74, 1.9],
+  ].forEach(([cx, cy, cz, sc], idx) => {
+    const cl = createLowPolyCloud(sc, 960 + idx * 17);
+    cl.position.set(cx, cy, cz);
+    cl.traverse((obj) => {
+      if (obj.isMesh) {
+        obj.castShadow = false;
+        obj.receiveShadow = false;
+      }
+    });
+    root.add(cl);
+  });
+
+  // Campus main base pad (paved warm stone with subtle architectural paving block lines)
+  const pavingTex = createTileGridTexture('#EFEAE0', '#DDD5C7', '#F4F0E7', 6, 14, 12);
+  const campusBase = new THREE.Mesh(
     new THREE.BoxGeometry(58, 0.14, 52),
-    0xEDE8DE,
-    { variance: 0.018, seed: 30, roughness: 0.92 },
+    new THREE.MeshStandardMaterial({ map: pavingTex, roughness: 0.92, metalness: 0.02 }),
   );
   campusBase.position.set(0, -0.07, 0);
+  campusBase.receiveShadow = true;
   root.add(campusBase);
 
-  // Asphalt road outside front gate (z = 29..36)
-  const road = createFacetedMesh(new THREE.BoxGeometry(160, 0.08, 7.6), 0x566173, {
-    variance: 0.02,
+  // Asphalt road outside front gate (z = 26.4..34.0) + Indonesian black/white sidewalk curbs (kanstin)
+  const road = createFacetedMesh(new THREE.BoxGeometry(160, 0.08, 7.6), 0x4E5A6C, {
+    variance: 0.022,
     seed: 31,
+    castShadow: false,
   });
   road.position.set(0, -0.02, 30.2);
   root.add(road);
+  root.add(createSidewalkCurb(-42, -5.2, 26.3, 801));
+  root.add(createSidewalkCurb(5.2, 42, 26.3, 825));
+  root.add(createSidewalkCurb(-42, 42, 34.1, 850));
+
+  // Cozy Indonesian neighborhood houses across the street (clear of indoor rooms at x=0, x=22, x=-34)
+  [
+    [-17.5, 41.5, 0xFFF7E6, 0xD96B4F, 0],
+    [10.8, 41.2, 0xF0F7F4, 0xC85A3F, 0.05],
+    [35.5, 42.0, 0xFEF3C7, 0x475569, -0.08],
+  ].forEach(([nx, nz, wCol, rCol, rotY], idx) => {
+    const house = createNeighborHouse(wCol, rCol, 880 + idx * 20);
+    house.position.set(nx, 0, nz);
+    house.rotation.y = rotY;
+    root.add(house);
+  });
 
   // Road dashes + school gate zebra crosswalk (zebra cross)
   for (let rx = -60; rx <= 60; rx += 6) {
@@ -144,57 +203,73 @@ export function createSchoolCampusEnvironment(scene) {
   const courtyard = createFacetedMesh(new THREE.BoxGeometry(26, 0.06, 23), 0xD9E3EE, {
     variance: 0.02,
     seed: 35,
+    castShadow: false,
   });
   courtyard.position.set(0, 0.01, 2.5);
   root.add(courtyard);
 
   const courtBorder = new THREE.Mesh(
     new THREE.PlaneGeometry(23.2, 20.2),
-    new THREE.MeshBasicMaterial({ color: 0xFFFFFF }),
+    new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.9 }),
   );
   courtBorder.rotation.x = -Math.PI / 2;
   courtBorder.position.set(0, 0.055, 2.5);
+  courtBorder.receiveShadow = true;
   root.add(courtBorder);
 
   const courtInner = new THREE.Mesh(
     new THREE.PlaneGeometry(22.6, 19.6),
-    new THREE.MeshBasicMaterial({ color: 0xD6E4F0 }),
+    new THREE.MeshStandardMaterial({ color: 0xD0DFEE, roughness: 0.88 }),
   );
   courtInner.rotation.x = -Math.PI / 2;
-  courtInner.position.set(0, 0.065, 2.5);
+  courtInner.position.set(0, 0.062, 2.5);
+  courtInner.receiveShadow = true;
   root.add(courtInner);
 
-  // Basketball center court line & center circle
-  const midLine = new THREE.Mesh(
-    new THREE.PlaneGeometry(22.5, 0.16),
-    new THREE.MeshBasicMaterial({ color: 0xFFFFFF }),
-  );
+  // Full Basketball Court Markings (half-court line, center circle, painted free-throw keys & circles)
+  const lineMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.85 });
+  const keyFillMat = new THREE.MeshStandardMaterial({ color: 0xB8CDE3, roughness: 0.88 });
+  const midLine = new THREE.Mesh(new THREE.PlaneGeometry(22.5, 0.16), lineMat);
   midLine.rotation.x = -Math.PI / 2;
-  midLine.position.set(0, 0.072, 2.5);
-  const centerCircle = new THREE.Mesh(
-    new THREE.RingGeometry(2.35, 2.52, 24),
-    new THREE.MeshBasicMaterial({ color: 0xFFFFFF, side: THREE.DoubleSide }),
-  );
-  centerCircle.rotation.x = -Math.PI / 2;
-  centerCircle.position.set(0, 0.074, 2.5);
-  const centerFill = new THREE.Mesh(
-    new THREE.CircleGeometry(2.34, 24),
-    new THREE.MeshBasicMaterial({ color: 0xC4D7EC }),
-  );
-  centerFill.rotation.x = -Math.PI / 2;
-  centerFill.position.set(0, 0.070, 2.5);
-  root.add(midLine, centerCircle, centerFill);
+  midLine.position.set(0, 0.070, 2.5);
+  midLine.receiveShadow = true;
 
-  // Two low-poly basketball hoops at far east/west courtyard ends (outside camera & queue zones)
+  const centerFill = new THREE.Mesh(new THREE.CircleGeometry(2.34, 24), keyFillMat);
+  centerFill.rotation.x = -Math.PI / 2;
+  centerFill.position.set(0, 0.068, 2.5);
+  centerFill.receiveShadow = true;
+  const centerCircle = new THREE.Mesh(new THREE.RingGeometry(2.34, 2.52, 24), lineMat);
+  centerCircle.rotation.x = -Math.PI / 2;
+  centerCircle.position.set(0, 0.072, 2.5);
+  centerCircle.receiveShadow = true;
+  root.add(midLine, centerFill, centerCircle);
+
+  // Free-throw key boxes on North & South court ends
+  [-5.6, 10.6].forEach((kz) => {
+    const keyBox = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.4), keyFillMat);
+    keyBox.rotation.x = -Math.PI / 2;
+    keyBox.position.set(0, 0.067, kz);
+    keyBox.receiveShadow = true;
+    const keyEdge = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 0.14), lineMat);
+    keyEdge.rotation.x = -Math.PI / 2;
+    keyEdge.position.set(0, 0.071, kz + (kz < 2.5 ? 1.7 : -1.7));
+    keyEdge.receiveShadow = true;
+    root.add(keyBox, keyEdge);
+  });
+
+  // Two low-poly basketball hoops + sports ball rack at courtyard edges
   const hoopSouth = createBasketballHoop(771);
   hoopSouth.position.set(0, 0, 13.0);
   hoopSouth.rotation.y = Math.PI;
   const hoopEast = createBasketballHoop(772);
   hoopEast.position.set(11.8, 0, 2.5);
   hoopEast.rotation.y = -Math.PI / 2;
-  root.add(hoopSouth, hoopEast);
+  const ballRack = createBasketballRack(776);
+  ballRack.position.set(2.8, 0, 13.3);
+  ballRack.rotation.y = -0.2;
+  root.add(hoopSouth, hoopEast, ballRack);
 
-  // Cozy campus benches, dual recycling trash bins & garden lampposts around courtyard edges
+  // Cozy campus benches, dual recycling trash bins, flowering pots & garden lampposts around courtyard edges
   const benchPositions = [
     [-11.8, 12.2, 0.0],
     [10.2, -10.8, 0.0],
@@ -216,6 +291,31 @@ export function createSchoolCampusEnvironment(scene) {
     bin.position.set(tx, 0, tz);
     bin.rotation.y = tryRot;
     root.add(bin);
+  });
+
+  // Flowering bougainvillea pots accenting flagpole & main entrance walkway
+  [
+    [-9.5, -10.4, 0xEC4899],
+    [-5.7, -10.4, 0xF472B6],
+    [-3.4, 23.8, 0xEC4899],
+    [3.4, 23.8, 0xF59E0B],
+  ].forEach(([px, pz, flCol], idx) => {
+    const pot = createPottedPlant(1.12, 760 + idx * 6, flCol);
+    pot.position.set(px, 0, pz);
+    root.add(pot);
+  });
+
+  // Trimmed garden hedges along inner front fence & north wall
+  [
+    [-16.0, 24.3, 14.0, 0],
+    [16.0, 24.3, 14.0, 0],
+    [-18.0, -24.1, 14.0, 0],
+    [18.0, -24.1, 14.0, 0],
+  ].forEach(([hx, hz, len, rotY], idx) => {
+    const hedge = createGardenHedge(len, 230 + idx * 15);
+    hedge.position.set(hx, 0, hz);
+    hedge.rotation.y = rotY;
+    root.add(hedge);
   });
 
   [
@@ -385,17 +485,24 @@ export function createSchoolCampusEnvironment(scene) {
     acOut.position.set(5.05, 3.05, lz - 3.6);
     labWing.add(acOut);
 
-    const pot = createPottedPlant(0.92, 710 + i * 5);
+    const pot = createPottedPlant(0.95, 710 + i * 5, i % 2 === 0 ? 0xF472B6 : 0xFBBF24);
     pot.position.set(6.2, 0.24, lz + 3.4);
     labWing.add(pot);
 
+    // Visible interior computer lab PCs (dark bezels + bright blue CBT screens + keyboard stands)
     for (let m = 0; m < 3; m++) {
-      const mon = new THREE.Mesh(
-        new THREE.BoxGeometry(0.06, 0.38, 0.52),
-        new THREE.MeshBasicMaterial({ color: 0xE0F2FE }),
+      const mx = lz + 0.05 + m * 1.08;
+      const monFrame = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.44, 0.58),
+        new THREE.MeshBasicMaterial({ color: 0x0F172A }),
       );
-      mon.position.set(4.93, 1.92, lz + 0.05 + m * 1.08);
-      labWing.add(mon);
+      monFrame.position.set(4.92, 1.92, mx);
+      const monScreen = new THREE.Mesh(
+        new THREE.BoxGeometry(0.068, 0.34, 0.48),
+        new THREE.MeshBasicMaterial({ color: m % 2 === 0 ? 0xE0F2FE : 0xEDE9FE }),
+      );
+      monScreen.position.set(4.925, 1.94, mx);
+      labWing.add(monFrame, monScreen);
     }
   });
 
@@ -1046,19 +1153,21 @@ export function createSchoolCampusEnvironment(scene) {
 
   const treeCoords = [
     [-25.5, -18, 1.15, 0],
-    [-26.0, 15, 1.05, 1],
-    [-23.5, 22, 1.1, 0],
+    [-26.0, 15, 1.08, 2],
+    [-23.5, 22, 1.12, 1],
     [25.5, -18, 1.2, 1],
-    [26.2, 14, 1.05, 0],
-    [24.5, 22, 1.1, 1],
-    [-12.5, -21, 1.2, 1],
-    [12.5, -21, 1.15, 0],
+    [26.2, 14, 1.1, 2],
+    [24.5, 22, 1.12, 1],
+    [-12.5, -21, 1.22, 2],
+    [12.5, -21, 1.18, 1],
     [-34, -8, 1.35, 0],
     [-36, 12, 1.25, 1],
     [35, -12, 1.3, 1],
-    [36, 10, 1.2, 0],
-    [-18, 36, 1.15, 1],
-    [14, 36, 1.2, 0],
+    [36, 10, 1.22, 2],
+    [-18, 36, 1.18, 2],
+    [14, 36, 1.2, 1],
+    [-30, 36, 1.15, 0],
+    [30, 36, 1.15, 1],
   ];
   treeCoords.forEach(([tx, tz, sc, variant], idx) => {
     const tree = createLowPolyTree(sc, variant, 250 + idx * 13);
@@ -1460,12 +1569,14 @@ export function createSchoolCampusEnvironment(scene) {
   examClassroom.position.set(0, 0, 46);
   root.add(examClassroom);
 
-  const crFloor = createFacetedMesh(new THREE.BoxGeometry(10.6, 0.18, 9.4), 0xEFE6D8, {
-    variance: 0.02,
-    seed: 1200,
-  });
+  const crFloorTex = createTileGridTexture('#F4ECE0', '#DFD3C1', '#F8F2E8', 6, 4, 4);
+  const crFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(10.6, 0.18, 9.4),
+    new THREE.MeshStandardMaterial({ map: crFloorTex, roughness: 0.85, metalness: 0.04 }),
+  );
   crFloor.position.y = 0.09;
-  examClassroom.add(crFloor);
+  crFloor.receiveShadow = true;
+  examClassroom.add(crFloor, createClassroomCeilingSet(1270));
 
   const crBack = createFacetedMesh(new THREE.BoxGeometry(10.6, 4.4, 0.32), 0xFFFBF2, {
     variance: 0.018,
@@ -1635,12 +1746,30 @@ export function createSchoolCampusEnvironment(scene) {
       const cLegR = cLegL.clone();
       cLegR.position.x = 0.20;
 
-      sd.add(top, legL, legR, frontP, notebook, seat, back, cLegL, cLegR);
+      // Student colorful backpack hanging neatly on the chair backrest
+      const hangBagCols = [0x3B82F6, 0xEC4899, 0x10B981, 0xF59E0B, 0x8B5CF6, 0xEF4444];
+      const hangBag = createFacetedMesh(
+        createBeveledBoxGeometry(0.32, 0.36, 0.14, 0.02),
+        hangBagCols[(ri * 3 + ci) % hangBagCols.length],
+        { variance: 0.03, seed: 1262 + ri * 4 + ci },
+      );
+      hangBag.position.set(0, 0.56, -0.54);
+
+      sd.add(top, legL, legR, frontP, notebook, seat, back, cLegL, cLegR, hangBag);
       examClassroom.add(sd);
 
       examSeatCoords.push({ x: cx, y: 0.18, z: rz - 0.16 });
     });
   });
+
+  // Teacher's desk & laptop in front-left corner of classroom
+  const tDesk = createFacetedMesh(createBeveledBoxGeometry(1.55, 0.09, 0.78, 0.02), 0x9C6644, { seed: 1280 });
+  tDesk.position.set(-3.65, 0.86, -3.2);
+  const tDeskBase = createFacetedMesh(new THREE.BoxGeometry(1.38, 0.68, 0.65), 0x7F5539, { seed: 1281 });
+  tDeskBase.position.set(-3.65, 0.52, -3.2);
+  const tPaperStack = createFacetedMesh(new THREE.BoxGeometry(0.32, 0.07, 0.24), 0xFFFFFF, { seed: 1282 });
+  tPaperStack.position.set(-3.25, 0.94, -3.15);
+  examClassroom.add(tDesk, tDeskBase, tPaperStack);
 
   // --- SCENE 10: 2ND-FLOOR TEACHER HOME ROOM (CLEAN CUTAWAY, WIDE WINDOW FACING SCHOOL) ---
   const homeBuilding = new THREE.Group();
@@ -1703,24 +1832,50 @@ export function createSchoolCampusEnvironment(scene) {
   const hPlantTop = createFacetedMesh(new THREE.IcosahedronGeometry(0.22, 0), 0x4FB368, { seed: 9491 });
   hPlantTop.position.set(-4.22, 6.42, -2.0);
 
-  // Cozy home floor rug + framed curtains on window edges + ground-floor home window
+  // Cozy home floor rug + curtain rod + framed curtains on window edges + tall bookshelf + ground-floor home window
   const hRug = createFacetedMesh(new THREE.BoxGeometry(3.8, 0.04, 2.8), 0xDDD6FE, {
     variance: 0.025,
     seed: 9492,
+    castShadow: false,
   });
   hRug.position.set(0, 4.06, -1.7);
+  const curtainRod = createFacetedMesh(new THREE.CylinderGeometry(0.035, 0.035, 7.6, 6), 0x334155, {
+    seed: 9493,
+  });
+  curtainRod.rotation.z = Math.PI / 2;
+  curtainRod.position.set(0, 7.22, -3.55);
   [-3.42, 3.42].forEach((cx, idx) => {
-    const curtain = createFacetedMesh(new THREE.BoxGeometry(0.42, 2.2, 0.14), 0x7C5CE6, {
+    const curtain = createFacetedMesh(new THREE.BoxGeometry(0.46, 2.2, 0.16), 0x7C5CE6, {
       variance: 0.03,
       seed: 9494 + idx,
     });
-    curtain.position.set(cx, 6.15, -3.55);
+    curtain.position.set(cx, 6.12, -3.55);
     homeBuilding.add(curtain);
+  });
+  // Right-wall cozy home bookcase with colorful books
+  const hBookcase = createFacetedMesh(new THREE.BoxGeometry(0.44, 1.85, 1.45), 0xA6744C, { seed: 9496 });
+  hBookcase.position.set(4.18, 4.96, -1.4);
+  homeBuilding.add(hBookcase);
+  [0x3B82F6, 0xEF4444, 0x10B981, 0xF59E0B].forEach((col, bi) => {
+    const bk = createFacetedMesh(new THREE.BoxGeometry(0.24, 0.28, 0.14), col, { seed: 9501 + bi });
+    bk.position.set(4.12, 6.02, -1.8 + bi * 0.22);
+    homeBuilding.add(bk);
   });
   const homeLowerWin = createSchoolWindow(2.6, 1.45, 9497, true);
   homeLowerWin.rotation.y = Math.PI / 2;
   homeLowerWin.position.set(-1.6, 2.1, -3.82);
-  homeBuilding.add(hWinSillWall, hWinSillTop, hWinPillarL, hWinPillarR, hShelf, hPlantPot, hPlantTop, hRug, homeLowerWin);
+  homeBuilding.add(
+    hWinSillWall,
+    hWinSillTop,
+    hWinPillarL,
+    hWinPillarR,
+    hShelf,
+    hPlantPot,
+    hPlantTop,
+    hRug,
+    curtainRod,
+    homeLowerWin,
+  );
 
   const deskTop = createFacetedMesh(createBeveledBoxGeometry(2.5, 0.12, 1.15, 0.02), 0xA6744C, {
     variance: 0.03,
@@ -1888,23 +2043,56 @@ export function createSchoolCampusEnvironment(scene) {
     meetingRoom.add(slat);
   }
 
-  // Tabletop notebooks & coffee mugs
-  [-1.2, 1.2].forEach((mx, idx) => {
+  // Woven carpet + tabletop open laptop, notebooks & coffee mugs + warm linear pendant light + corner flowering plant
+  const mrRug = createFacetedMesh(new THREE.BoxGeometry(6.4, 0.03, 4.2), 0xE2E8F0, {
+    variance: 0.02,
+    seed: 971,
+    castShadow: false,
+  });
+  mrRug.position.set(0, 0.20, 0.55);
+  meetingRoom.add(mrRug);
+
+  // Open silver conference laptop on center of meeting table
+  const mrLapBase = createFacetedMesh(new THREE.BoxGeometry(0.62, 0.03, 0.42), 0x94A3B8, { seed: 972 });
+  mrLapBase.position.set(0, 1.06, 0.65);
+  const mrLapLid = createFacetedMesh(new THREE.BoxGeometry(0.62, 0.40, 0.03), 0x64748B, { seed: 973 });
+  mrLapLid.position.set(0, 1.24, 0.45);
+  mrLapLid.rotation.x = -0.18;
+  meetingRoom.add(mrLapBase, mrLapLid);
+
+  // Sleek overhead linear pendant light fixture
+  const mrPendant = createFacetedMesh(new THREE.BoxGeometry(3.2, 0.10, 0.24), 0x1E293B, {
+    seed: 974,
+    castShadow: false,
+  });
+  mrPendant.position.set(0, 4.18, 0.55);
+  const mrPendantGlow = new THREE.Mesh(
+    new THREE.BoxGeometry(3.0, 0.04, 0.16),
+    new THREE.MeshBasicMaterial({ color: 0xFEF3C7 }),
+  );
+  mrPendantGlow.position.set(0, 4.12, 0.55);
+  meetingRoom.add(mrPendant, mrPendantGlow);
+
+  [-1.25, 1.25].forEach((mx, idx) => {
     const nb = createFacetedMesh(new THREE.BoxGeometry(0.45, 0.035, 0.34), idx === 0 ? 0x6D28D9 : 0x0F2044, {
-      seed: 972 + idx,
+      seed: 975 + idx,
     });
     nb.position.set(mx, 1.06, 0.72);
     const cup = createFacetedMesh(new THREE.CylinderGeometry(0.06, 0.055, 0.13, 7), 0xFFFFFF, {
-      seed: 975 + idx,
+      seed: 977 + idx,
     });
     cup.position.set(mx + 0.35, 1.10, 0.55);
     meetingRoom.add(nb, cup);
   });
 
-  // Potted indoor plant in corner of meeting room
-  const mrPlant = createPottedPlant(1.25, 978);
+  // Potted indoor plants in both corners of meeting room + side window
+  const mrPlant = createPottedPlant(1.25, 978, 0xF472B6);
   mrPlant.position.set(-4.35, 0.18, -3.25);
-  meetingRoom.add(mrPlant);
+  const mrPlantR = createPottedPlant(1.1, 979);
+  mrPlantR.position.set(4.35, 0.18, -3.25);
+  const mrWin = createSchoolWindow(2.8, 1.65, 980, false);
+  mrWin.position.set(-5.16, 2.45, -0.4);
+  meetingRoom.add(mrPlant, mrPlantR, mrWin);
 
   // Big Wall-Mounted TV displaying Instagram DM to @edteknoinovasi + "Cerita saja dulu"
   const dmTvTex = createCanvasSignTexture(860, 520, (ctx, w, h) => {

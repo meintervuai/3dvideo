@@ -163,6 +163,17 @@ export function createChibiCharacter(options = {}) {
     shoeSole.position.set(0, -legLen - 0.072, 0.035);
     legGroup.add(shoeSole);
 
+    // Classic white sneaker toe cap on students
+    if (role === 'student') {
+      const toeCap = createFacetedMesh(
+        new THREE.BoxGeometry(0.155, 0.055, 0.065),
+        0xF8FAFC,
+        { variance: 0.01, seed: seed + seedOffset + 4, roughness: 0.82 },
+      );
+      toeCap.position.set(0, -legLen - 0.042, 0.145);
+      legGroup.add(toeCap);
+    }
+
     return legGroup;
   }
 
@@ -277,7 +288,12 @@ export function createChibiCharacter(options = {}) {
       seed: seed + 21,
     });
     tie.position.set(0, 0.31, 0.146);
-    torsoGroup.add(tieKnot, tie);
+    const tieEmblem = new THREE.Mesh(
+      new THREE.BoxGeometry(0.036, 0.036, 0.012),
+      new THREE.MeshBasicMaterial({ color: 0xFACC15 }),
+    );
+    tieEmblem.position.set(0, 0.28, 0.160);
+    torsoGroup.add(tieKnot, tie, tieEmblem);
 
     // Left chest pocket + miniature yellow/blue OSIS emblem badge
     const pocket = createFacetedMesh(new THREE.BoxGeometry(0.10, 0.11, 0.018), 0xE2E8F0, {

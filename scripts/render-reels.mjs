@@ -357,11 +357,13 @@ async function runQaAndCover(browser) {
       textClipped: frameMeta.text?.clipped ?? false,
       textRect: frameMeta.text?.rect ?? null,
     });
+    console.log(`   [QA] Scene ${sc.index}/${SCENES.length} (${sc.id}) OK`);
   }
 
   await page.close();
 
   // Build 4x3 visual contact sheet via FFmpeg so we can inspect all 12 scenes cleanly!
+  console.log('   [QA] Menyusun contact sheet 12 adegan...');
   const ffInputs = [];
   for (const p of keyframePaths) ffInputs.push('-i', p);
   const scaleNodes = keyframePaths
@@ -412,8 +414,92 @@ async function runQaAndCover(browser) {
   return report;
 }
 
-async function renderFrameChunk(browser, chunkIdx, startFrame, endFrame, outMp4, preopenedPage = null) {
-  const page = preopenedPage || (await openRenderPage(browser, '?render=1')).page;
+function formatClock(totalSeconds) {
+  const s = Math.max(0, Math.round(totalSeconds));
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+function renderProgressBar(ratio, width = 20) {
+  const clamped = Math.max(0, Math.min(1, ratio));
+  const filled = Math.round(clamped * width);
+  return `${'█'.repeat(filled)}${'░'.repeat(width - filled)}`;
+}
+
+function getSceneIndexAtTime(sec) {
+  for (let i = SCENES.length - 1; i >= 0; i--) {
+    if (sec >= SCENES[i].start) return SCENES[i].index;
+  }
+  return 1;
+}
+
+function withTimeout(promise, ms, label) {
+  let timer = null;
+  return new Promise((resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`Timeout (${ms}ms) pada ${label}`));
+    }, ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+function writeFrameSafe(ff, buf) {
+  return new Promise((resolve, reject) => {
+    if (ff.exitCode !== null || ff.killed) {
+      reject(new Error(`FFmpeg sudah berhenti lebih awal (exitCode=${ff.exitCode})`));
+      return;
+    }
+    const onErr = (err) => {
+      cleanup();
+      reject(err);
+    };
+    const onClose = (code) => {
+      cleanup();
+      reject(new Error(`FFmpeg menutup pipa saat menulis frame (code=${code})`));
+    };
+    const onDrain = () => {
+      cleanup();
+      resolve();
+    };
+    const cleanup = () => {
+      ff.stdin.off('error', onErr);
+      ff.off('close', onClose);
+      ff.stdin.off('drain', onDrain);
+    };
+    ff.stdin.once('error', onErr);
+    ff.once('close', onClose);
+    if (ff.stdin.write(buf)) {
+      cleanup();
+      resolve();
+    } else {
+      ff.stdin.once('drain', onDrain);
+    }
+  });
+}
+
+async function renderFrameChunk(
+  browserRef,
+  chunkIdx,
+  startFrame,
+  endFrame,
+  outMp4,
+  preopenedPage = null,
+  onProgress = null,
+  allowBrowserRestart = false,
+) {
+  let page = preopenedPage || (await openRenderPage(browserRef.current, '?render=1')).page;
+  let cdp = await page.createCDPSession();
+
   const ff = spawn(
     'ffmpeg',
     [
@@ -436,49 +522,92 @@ async function renderFrameChunk(browser, chunkIdx, startFrame, endFrame, outMp4,
       'yuv420p',
       outMp4,
     ],
-    { stdio: ['pipe', 'pipe', 'pipe'] },
+    { stdio: ['pipe', 'ignore', 'pipe'] },
   );
 
   let ffErr = '';
   ff.stderr.on('data', (chunk) => {
     ffErr += chunk.toString();
+    if (ffErr.length > 8000) ffErr = ffErr.slice(-4000);
   });
 
   let cachedEndCardBuf = null;
   const endCardStart = SCENES[11].start;
   const count = endFrame - startFrame;
 
-  for (let f = startFrame; f < endFrame; f++) {
-    const t = f / FPS;
-    let buf;
-    if (t >= endCardStart && cachedEndCardBuf) {
-      buf = cachedEndCardBuf;
-    } else {
-      await page.evaluate(async (sec) => {
-        window.__REELS_SET_TIME__(sec);
-        // Yield a micro-tick so React flushes headline DOM without blocking on background-tab rAF throttling
-        await new Promise((r) => setTimeout(r, 0));
-      }, t);
-      buf = await page.screenshot({ type: 'jpeg', quality: 94 });
-      if (t >= endCardStart) cachedEndCardBuf = buf;
+  const captureSingleFrame = async (sec, frameNum) => {
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        await withTimeout(
+          page.evaluate(async (s) => {
+            window.__REELS_SET_TIME__(s);
+            await new Promise((r) => setTimeout(r, 0));
+          }, sec),
+          20000,
+          `evaluate frame ${frameNum}`,
+        );
+        const shot = await withTimeout(
+          cdp.send('Page.captureScreenshot', {
+            format: 'jpeg',
+            quality: 92,
+            fromSurface: true,
+            optimizeForSpeed: true,
+          }),
+          20000,
+          `captureScreenshot frame ${frameNum}`,
+        );
+        return Buffer.from(shot.data, 'base64');
+      } catch (err) {
+        console.log(
+          `   [Recovery] Frame ${frameNum} gagal/macet (percobaan ${attempt}/3): ${err.message}. Memulihkan tab...`,
+        );
+        await cdp.detach().catch(() => {});
+        await page.close().catch(() => {});
+        if (attempt >= 2 && allowBrowserRestart) {
+          console.log('   [Recovery] Me-restart Chromium GPU agar compositor kembali segar...');
+          await browserRef.current.close().catch(() => {});
+          browserRef.current = await launchBrowser();
+        }
+        if (attempt === 3) throw err;
+        page = (await openRenderPage(browserRef.current, '?render=1')).page;
+        cdp = await page.createCDPSession();
+      }
     }
+    throw new Error(`Frame ${frameNum} gagal setelah 3 percobaan`);
+  };
 
-    if (!ff.stdin.write(buf)) {
-      await new Promise((resolve) => ff.stdin.once('drain', resolve));
-    }
+  try {
+    for (let f = startFrame; f < endFrame; f++) {
+      const t = f / FPS;
+      let buf;
+      if (t >= endCardStart && cachedEndCardBuf) {
+        buf = cachedEndCardBuf;
+      } else {
+        buf = await captureSingleFrame(t, f);
+        if (t >= endCardStart) cachedEndCardBuf = buf;
+      }
 
-    const done = f - startFrame + 1;
-    if (done % 25 === 0 || done === count) {
-      console.log(`   [Worker ${chunkIdx + 1}] ${done}/${count} frames`);
+      await writeFrameSafe(ff, buf);
+
+      const done = f - startFrame + 1;
+      if (onProgress) {
+        onProgress(chunkIdx, done, count, t);
+      } else if (done % 10 === 0 || done === count) {
+        console.log(`   [Chunk ${chunkIdx + 1}] ${done}/${count} frames`);
+      }
     }
+  } finally {
+    await cdp.detach().catch(() => {});
+    await page.close().catch(() => {});
   }
 
+  console.log(`   [Segmen ${chunkIdx + 1}] Capture ${count} frame selesai, finalisasi H.264...`);
   ff.stdin.end();
   const exitCode = await new Promise((resolve) => ff.on('close', resolve));
-  await page.close();
   if (exitCode !== 0) {
     throw new Error(`Chunk ${chunkIdx} FFmpeg failed (code ${exitCode}):\n${ffErr.slice(-800)}`);
   }
+  console.log(`   [Segmen ${chunkIdx + 1}] Chunk MP4 tersimpan!`);
 }
 
 function concatMp4Parts(partPaths, outMp4) {
@@ -497,6 +626,7 @@ function concatMp4Parts(partPaths, outMp4) {
 }
 
 function muxChunksToMp4(totalChunks) {
+  console.log('5) Menggabungkan seluruh chunk video + audio VO & BGM (FFmpeg muxing)...');
   const mixedWav = path.join(TMP_DIR, 'audio_mixed.wav');
   if (!fs.existsSync(mixedWav)) {
     const bgmWav = path.join(TMP_DIR, 'bgm_warm.wav');
@@ -548,7 +678,7 @@ function muxChunksToMp4(totalChunks) {
   console.log(`Muxed MP4 successfully: ${MP4_OUT} (${(stat.size / (1024 * 1024)).toFixed(2)} MB)`);
 }
 
-async function runFullVideoRender(browser) {
+async function runFullVideoRender(browserRef) {
   console.log('3) Generating warm ambient BGM & mixing with VO (VO starts at 1.0s + sidechain ducking)...');
   const bgmWav = path.join(TMP_DIR, 'bgm_warm.wav');
   const mixedWav = path.join(TMP_DIR, 'audio_mixed.wav');
@@ -556,25 +686,114 @@ async function runFullVideoRender(browser) {
   buildMixedAudio(bgmWav, mixedWav);
 
   const workersArg = rawArgs.find((a) => a.startsWith('--workers='));
-  const workers = workersArg ? Math.max(1, Number(workersArg.split('=')[1]) || 2) : 2;
+  // Default to 1 foreground tab in GPU mode to completely prevent Chromium ANGLE/EGL multi-tab compositor deadlocks
+  const defaultWorkers = GPU_MODE ? 1 : 2;
+  const workers = workersArg ? Math.max(1, Number(workersArg.split('=')[1]) || defaultWorkers) : defaultWorkers;
+
+  const t0 = Date.now();
+  let lastLogTs = 0;
+  let lastLoggedTotal = 0;
+
+  if (workers === 1) {
+    // Split into 6 clean 275-frame segments so Chromium tab & GPU surface pools recycle cleanly every ~20s
+    const segmentSize = 275;
+    const segments = [];
+    for (let s = 0; s * segmentSize < TOTAL_FRAMES; s++) {
+      const startF = s * segmentSize;
+      const endF = Math.min(TOTAL_FRAMES, startF + segmentSize);
+      segments.push({ s, startF, endF, chunkOut: path.join(TMP_DIR, `chunk_${s}.mp4`) });
+    }
+    console.log(
+      `4) Rendering ${TOTAL_FRAMES} frames (1080x1920 @ ${FPS}fps) via single-tab GPU anti-deadlock (${segments.length} segmen × ${segmentSize} frame) -> FFmpeg...`,
+    );
+
+    let completedPriorFrames = 0;
+    for (const seg of segments) {
+      console.log(
+        `   Memulai Segmen ${seg.s + 1}/${segments.length} (frame ${seg.startF}..${seg.endF - 1})...`,
+      );
+      const onProgress = (_idx, done, count, timeSec) => {
+        const totalDone = completedPriorFrames + done;
+        const now = Date.now();
+        const isComplete = totalDone >= TOTAL_FRAMES || done === count;
+        if (!isComplete && totalDone - lastLoggedTotal < 5 && now - lastLogTs < 1000) {
+          return;
+        }
+        lastLogTs = now;
+        lastLoggedTotal = totalDone;
+
+        const elapsedSec = Math.max(0.1, (now - t0) / 1000);
+        const fps = totalDone / elapsedSec;
+        const etaSec = fps > 0 ? (TOTAL_FRAMES - totalDone) / fps : 0;
+        const pct = (totalDone / TOTAL_FRAMES) * 100;
+        const bar = renderProgressBar(totalDone / TOTAL_FRAMES, 20);
+        const sceneIdx = getSceneIndexAtTime(timeSec);
+        console.log(
+          `[PROGRESS] ${totalDone}/${TOTAL_FRAMES} (${pct.toFixed(1)}%) [${bar}] ${fps.toFixed(1)} fps | Elapsed ${formatClock(elapsedSec)} | ETA ${formatClock(etaSec)} | Scene ${sceneIdx}/${SCENES.length} | Seg ${seg.s + 1}/${segments.length} (${done}/${count})`,
+        );
+      };
+
+      await renderFrameChunk(
+        browserRef,
+        seg.s,
+        seg.startF,
+        seg.endF,
+        seg.chunkOut,
+        null,
+        onProgress,
+        true,
+      );
+      completedPriorFrames += seg.endF - seg.startF;
+    }
+
+    muxChunksToMp4(segments.length);
+    console.log(`Total render time: ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    return;
+  }
+
   const chunkSize = Math.ceil(TOTAL_FRAMES / workers);
   console.log(
     `4) Rendering ${TOTAL_FRAMES} frames (1080x1920 @ ${FPS}fps) via ${workers} parallel Puppeteer workers (${GPU_MODE ? 'GPU' : 'CPU'}) -> FFmpeg...`,
   );
-  const t0 = Date.now();
 
-  // Open worker pages sequentially to avoid simultaneous shader/page boot contention
   const workerSpecs = [];
   for (let w = 0; w < workers; w++) {
     const startF = w * chunkSize;
     const endF = Math.min(TOTAL_FRAMES, startF + chunkSize);
     if (startF >= endF) break;
-    const { page } = await openRenderPage(browser, '?render=1');
+    console.log(`   Menyiapkan Worker ${w + 1}/${workers} (frame ${startF}..${endF - 1})...`);
+    const { page } = await openRenderPage(browserRef.current, '?render=1');
     workerSpecs.push({ w, startF, endF, chunkOut: path.join(TMP_DIR, `chunk_${w}.mp4`), page });
   }
 
+  const workerDone = new Array(workerSpecs.length).fill(0);
+  const workerTotals = workerSpecs.map((s) => s.endF - s.startF);
+
+  const onProgress = (wIdx, done, _count, timeSec) => {
+    workerDone[wIdx] = done;
+    const totalDone = workerDone.reduce((acc, v) => acc + v, 0);
+    const now = Date.now();
+    const isComplete = totalDone >= TOTAL_FRAMES;
+    if (!isComplete && totalDone - lastLoggedTotal < 5 && now - lastLogTs < 1000) {
+      return;
+    }
+    lastLogTs = now;
+    lastLoggedTotal = totalDone;
+
+    const elapsedSec = Math.max(0.1, (now - t0) / 1000);
+    const fps = totalDone / elapsedSec;
+    const etaSec = fps > 0 ? (TOTAL_FRAMES - totalDone) / fps : 0;
+    const pct = (totalDone / TOTAL_FRAMES) * 100;
+    const bar = renderProgressBar(totalDone / TOTAL_FRAMES, 20);
+    const sceneIdx = getSceneIndexAtTime(timeSec);
+    const perWorker = workerDone.map((d, i) => `W${i + 1}:${d}/${workerTotals[i]}`).join(' ');
+    console.log(
+      `[PROGRESS] ${totalDone}/${TOTAL_FRAMES} (${pct.toFixed(1)}%) [${bar}] ${fps.toFixed(1)} fps | Elapsed ${formatClock(elapsedSec)} | ETA ${formatClock(etaSec)} | Scene ${sceneIdx}/${SCENES.length} | ${perWorker}`,
+    );
+  };
+
   const tasks = workerSpecs.map(({ w, startF, endF, chunkOut, page }) =>
-    renderFrameChunk(browser, w, startF, endF, chunkOut, page),
+    renderFrameChunk(browserRef, w, startF, endF, chunkOut, page, onProgress, false),
   );
   await Promise.all(tasks);
   muxChunksToMp4(workerSpecs.length);
@@ -598,7 +817,7 @@ async function main() {
     return;
   }
 
-  const browser = await launchBrowser();
+  const browserRef = { current: await launchBrowser() };
   try {
     const rangeArg = rawArgs.find((a) => a.startsWith('--range='));
     if (rangeArg) {
@@ -608,15 +827,8 @@ async function main() {
       const idx = Number(idxStr);
       const outPath = path.join(TMP_DIR, `chunk_${idx}.mp4`);
       const t0 = Date.now();
-      console.log(`Rendering slice chunk_${idx}: frames [${startF}..${endF}) (2 workers) -> ${outPath}`);
-      const midF = Math.floor((startF + endF) / 2);
-      const part0 = path.join(TMP_DIR, `chunk_${idx}_p0.mp4`);
-      const part1 = path.join(TMP_DIR, `chunk_${idx}_p1.mp4`);
-      await Promise.all([
-        renderFrameChunk(browser, 0, startF, midF, part0),
-        renderFrameChunk(browser, 1, midF, endF, part1),
-      ]);
-      concatMp4Parts([part0, part1], outPath);
+      console.log(`Rendering slice chunk_${idx}: frames [${startF}..${endF}) -> ${outPath}`);
+      await renderFrameChunk(browserRef, idx, startF, endF, outPath, null, null, true);
       console.log(`Slice chunk_${idx} done in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
       return;
     }
@@ -630,25 +842,18 @@ async function main() {
       const endF = Math.min(TOTAL_FRAMES, startF + chunkSize);
       const outPath = path.join(TMP_DIR, `chunk_${idx}.mp4`);
       const t0 = Date.now();
-      console.log(`Rendering chunk ${idx + 1}/${total}: frames [${startF}..${endF}) (2 workers) -> ${outPath}`);
-      const midF = Math.floor((startF + endF) / 2);
-      const part0 = path.join(TMP_DIR, `chunk_${idx}_p0.mp4`);
-      const part1 = path.join(TMP_DIR, `chunk_${idx}_p1.mp4`);
-      await Promise.all([
-        renderFrameChunk(browser, 0, startF, midF, part0),
-        renderFrameChunk(browser, 1, midF, endF, part1),
-      ]);
-      concatMp4Parts([part0, part1], outPath);
+      console.log(`Rendering chunk ${idx + 1}/${total}: frames [${startF}..${endF}) -> ${outPath}`);
+      await renderFrameChunk(browserRef, idx, startF, endF, outPath, null, null, true);
       console.log(`Chunk ${idx + 1}/${total} done in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
       return;
     }
 
-    await runQaAndCover(browser);
+    await runQaAndCover(browserRef.current);
     if (FULL_MODE) {
-      await runFullVideoRender(browser);
+      await runFullVideoRender(browserRef);
     }
   } finally {
-    await browser.close();
+    await browserRef.current.close().catch(() => {});
   }
 }
 
