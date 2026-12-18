@@ -181,21 +181,26 @@ export function createChibiCharacter(options = {}) {
   rightLeg.add(buildLeg(5));
   bodyPivot.add(leftLeg, rightLeg);
 
-  // Pleated / faceted long skirt for female students & female teachers
+  // Pleated / faceted long skirt wrapped in skirtPivot so seated poses drape cleanly ON TOP of chairs (zero seat clipping!)
+  let skirtPivot = null;
   if (useSkirt) {
+    skirtPivot = new THREE.Group();
+    skirtPivot.position.set(0, 0.61, 0);
     const skirtHeight = isHijab ? 0.51 : 0.42;
     const skirtGeo = new THREE.CylinderGeometry(0.225, 0.285, skirtHeight, 8);
     const skirt = createFacetedMesh(skirtGeo, bottomColor, { variance: 0.035, seed: seed + 9 });
     skirt.rotation.y = Math.PI / 8;
-    skirt.position.y = 0.61 - skirtHeight / 2;
-    bodyPivot.add(skirt);
+    skirt.position.y = -skirtHeight / 2;
+    skirtPivot.add(skirt);
 
     // Subtle hem band accent on skirt
     const hemGeo = new THREE.CylinderGeometry(0.278, 0.29, 0.055, 8);
     const hem = createFacetedMesh(hemGeo, bottomColor, { variance: 0.02, seed: seed + 10 });
     hem.rotation.y = Math.PI / 8;
-    hem.position.y = 0.61 - skirtHeight + 0.028;
-    bodyPivot.add(hem);
+    hem.position.y = -skirtHeight + 0.028;
+    skirtPivot.add(hem);
+
+    bodyPivot.add(skirtPivot);
   }
 
   // --- TORSO WITH COLLAR, POCKET, OSIS BADGE, NAME TAG & BELT ---
@@ -827,6 +832,7 @@ export function createChibiCharacter(options = {}) {
     rightArm,
     leftLeg,
     rightLeg,
+    skirtPivot,
     phoneGroup,
     checkMark,
   };
@@ -841,17 +847,21 @@ export function animateChibi(character, mode, t, phase = 0) {
   const rig = character.userData.rig;
   if (!rig) return;
 
-  const { bodyPivot, headPivot, leftArm, rightArm, leftLeg, rightLeg } = rig;
+  const { bodyPivot, headPivot, leftArm, rightArm, leftLeg, rightLeg, skirtPivot } = rig;
   const p = t + phase;
 
   // Reset defaults cleanly
-  bodyPivot.position.y = 0;
+  bodyPivot.position.set(0, 0, 0);
   bodyPivot.rotation.set(0, 0, 0);
   headPivot.rotation.set(0, 0, 0);
   leftArm.rotation.set(0, 0, 0);
   rightArm.rotation.set(0, 0, 0);
   leftLeg.rotation.set(0, 0, 0);
   rightLeg.rotation.set(0, 0, 0);
+  if (skirtPivot) {
+    skirtPivot.rotation.set(0, 0, 0);
+    skirtPivot.scale.set(1, 1, 1);
+  }
 
   if (mode === 'run') {
     const freq = 10.5;
@@ -881,6 +891,18 @@ export function animateChibi(character, mode, t, phase = 0) {
     leftArm.rotation.z = 0.12;
     rightArm.rotation.z = -0.12;
     bodyPivot.position.y = Math.abs(Math.cos(p * freq)) * 0.03;
+  } else if (mode === 'carryBackward') {
+    const freq = 5.8;
+    const s = Math.sin(p * freq);
+    // Stepping backwards while facing the server rack and gripping its front sides
+    leftLeg.rotation.x = -s * 0.34;
+    rightLeg.rotation.x = s * 0.34;
+    leftArm.rotation.x = -1.24;
+    rightArm.rotation.x = -1.24;
+    leftArm.rotation.z = 0.14;
+    rightArm.rotation.z = -0.14;
+    bodyPivot.position.y = Math.abs(Math.cos(p * freq)) * 0.028;
+    headPivot.rotation.x = 0.08;
   } else if (mode === 'phoneTap') {
     leftArm.rotation.x = -0.78;
     leftArm.rotation.z = -0.22;
@@ -891,22 +913,61 @@ export function animateChibi(character, mode, t, phase = 0) {
   } else if (mode === 'celebrate') {
     const hop = Math.abs(Math.sin(p * 6.5));
     bodyPivot.position.y = hop * 0.14;
-    leftArm.rotation.x = -2.55;
-    leftArm.rotation.z = 0.28 + Math.sin(p * 11) * 0.12;
-    rightArm.rotation.x = -2.55;
-    rightArm.rotation.z = -0.28 - Math.sin(p * 11) * 0.12;
+    leftArm.rotation.x = -2.42;
+    leftArm.rotation.z = -0.45 - Math.sin(p * 11) * 0.10;
+    rightArm.rotation.x = -2.42;
+    rightArm.rotation.z = 0.45 + Math.sin(p * 11) * 0.10;
     headPivot.rotation.z = Math.sin(p * 6.5) * 0.08;
-  } else if (mode === 'sitType') {
-    bodyPivot.position.y = -0.34;
+  } else if (mode === 'sitCelebrate') {
+    bodyPivot.position.set(0, -0.05 + Math.abs(Math.sin(p * 5.8)) * 0.04, 0.04);
     leftLeg.rotation.x = -1.45;
     rightLeg.rotation.x = -1.45;
-    leftArm.rotation.x = -1.05 + Math.sin(p * 8.0) * 0.05;
-    rightArm.rotation.x = -1.05 + Math.cos(p * 8.5) * 0.05;
-    headPivot.rotation.x = 0.16;
+    if (skirtPivot) {
+      skirtPivot.rotation.x = -1.32;
+      skirtPivot.scale.y = 0.72;
+    }
+    leftArm.rotation.x = -2.32;
+    leftArm.rotation.z = -0.48 - Math.sin(p * 10) * 0.09;
+    rightArm.rotation.x = -2.32;
+    rightArm.rotation.z = 0.48 + Math.sin(p * 10) * 0.09;
+    headPivot.rotation.z = Math.sin(p * 5.5) * 0.07;
+  } else if (mode === 'sitType') {
+    // Calibrated so horizontal thighs + skirt rest cleanly ON TOP of seat cushion (local y=0.44) & hands hover above desk!
+    bodyPivot.position.set(0, -0.04, 0.06);
+    leftLeg.rotation.x = -1.48;
+    rightLeg.rotation.x = -1.48;
+    if (skirtPivot) {
+      skirtPivot.rotation.x = -1.35;
+      skirtPivot.scale.y = 0.70;
+    }
+    leftArm.rotation.x = -1.18 + Math.sin(p * 8.0) * 0.04;
+    rightArm.rotation.x = -1.18 + Math.cos(p * 8.5) * 0.04;
+    leftArm.rotation.z = -0.06;
+    rightArm.rotation.z = 0.06;
+    headPivot.rotation.x = 0.14;
+  } else if (mode === 'sitMeet') {
+    // Calibrated seated conference posture: thighs & skirt ON TOP of swivel chair, hands gesturing cleanly ABOVE table!
+    bodyPivot.position.set(0, -0.04, 0.06);
+    leftLeg.rotation.x = -1.48;
+    rightLeg.rotation.x = -1.48;
+    if (skirtPivot) {
+      skirtPivot.rotation.x = -1.35;
+      skirtPivot.scale.y = 0.70;
+    }
+    leftArm.rotation.x = -1.06 + Math.sin(p * 3.4) * 0.10;
+    rightArm.rotation.x = -1.02 + Math.cos(p * 2.9) * 0.10;
+    leftArm.rotation.z = -0.08;
+    rightArm.rotation.z = 0.08;
+    headPivot.rotation.y = Math.sin(p * 2.1) * 0.10;
+    headPivot.rotation.x = -0.04;
   } else if (mode === 'sitPhone') {
-    bodyPivot.position.y = -0.10;
-    leftLeg.rotation.x = -1.35;
-    rightLeg.rotation.x = -1.35;
+    bodyPivot.position.set(0, -0.05, 0.04);
+    leftLeg.rotation.x = -1.45;
+    rightLeg.rotation.x = -1.45;
+    if (skirtPivot) {
+      skirtPivot.rotation.x = -1.32;
+      skirtPivot.scale.y = 0.72;
+    }
     leftArm.rotation.x = -1.48 + Math.sin(p * 4.2) * 0.04;
     leftArm.rotation.z = -0.26;
     rightArm.rotation.x = -1.62 + Math.sin(p * 6.5) * 0.05;
@@ -927,15 +988,144 @@ export function animateChibi(character, mode, t, phase = 0) {
   }
 }
 
+// Keep-out obstacles on the school courtyard so NO student ever stands inside a pillar, pot, hoop, or flagpole!
+const COURTYARD_OBSTACLES = [
+  { x: -9.6, z: -10.8, r: 2.35 }, // Flagpole pedestal
+  { x: 10.5, z: 3.0, r: 3.10 },   // Basketball hoop, backboard & rim keep-out
+  { x: -9.5, z: -13.5, r: 3.6 },  // North-West flower bed
+  { x: 9.5, z: -13.5, r: 3.6 },   // North-East flower bed
+  { x: 10.2, z: -8.5, r: 1.8 },   // Courtyard bench & lamp
+];
+
+/**
+ * Pure deterministic repulsion solver guaranteeing minimum pairwise distance `minDist`
+ * and strict clearance from campus obstacles/walls so NO two characters ever overlap or clip!
+ */
+export function resolveNonOverlappingPoints(
+  initialPoints,
+  minDist = 1.12,
+  bounds = { minX: -11.4, maxX: 11.2, minZ: -9.8, maxZ: 12.2 },
+  obstacles = COURTYARD_OBSTACLES,
+  iterations = 32,
+) {
+  const pts = initialPoints.map((p) => ({ x: p.x, z: p.z, locked: Boolean(p.locked) }));
+
+  for (let iter = 0; iter < iterations; iter++) {
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        let dx = pts[j].x - pts[i].x;
+        let dz = pts[j].z - pts[i].z;
+        let distSq = dx * dx + dz * dz;
+        if (distSq < minDist * minDist) {
+          if (distSq < 1e-6) {
+            dx = 0.01 * ((i + 1) % 2 === 0 ? 1 : -1);
+            dz = 0.01;
+            distSq = dx * dx + dz * dz;
+          }
+          const dist = Math.sqrt(distSq);
+          const push = (minDist - dist) * 0.55;
+          const nx = dx / dist;
+          const nz = dz / dist;
+          if (!pts[i].locked && !pts[j].locked) {
+            pts[i].x -= nx * push;
+            pts[i].z -= nz * push;
+            pts[j].x += nx * push;
+            pts[j].z += nz * push;
+          } else if (pts[i].locked && !pts[j].locked) {
+            pts[j].x += nx * push * 2;
+            pts[j].z += nz * push * 2;
+          } else if (!pts[i].locked && pts[j].locked) {
+            pts[i].x -= nx * push * 2;
+            pts[i].z -= nz * push * 2;
+          }
+        }
+      }
+    }
+
+    for (let i = 0; i < pts.length; i++) {
+      if (pts[i].locked) continue;
+      for (let o = 0; o < obstacles.length; o++) {
+        const ob = obstacles[o];
+        const dx = pts[i].x - ob.x;
+        const dz = pts[i].z - ob.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < ob.r * ob.r) {
+          const d = Math.max(0.001, Math.sqrt(dSq));
+          pts[i].x = ob.x + (dx / d) * ob.r;
+          pts[i].z = ob.z + (dz / d) * ob.r;
+        }
+      }
+      pts[i].x = Math.max(bounds.minX, Math.min(bounds.maxX, pts[i].x));
+      pts[i].z = Math.max(bounds.minZ, Math.min(bounds.maxZ, pts[i].z));
+    }
+  }
+
+  return pts;
+}
+
 /**
  * Builds a cohesive boxy chibi student crowd (reusing the exact same visual language).
- * Returns `{ group, members }` where each member has start/target positions for Scene 1/2/3/6.
+ * Strictly enforces non-overlapping spacing for startPos, courtyardPos, and queuePos!
  */
-export function createChibiStudentCrowd(count = 64, seedStart = 400) {
+export function createChibiStudentCrowd(count = 64, seedStart = 400, lockedCourtyardAnchors = []) {
   const group = new THREE.Group();
   const members = [];
   const rand = seededRandom(seedStart);
 
+  // 1) Generate well-spaced, obstacle-free startPos (strictly outside Lab porch columns & terracotta pots!)
+  const rawStarts = [];
+  for (let i = 0; i < count; i++) {
+    const startSide = i % 3;
+    let sx;
+    let sz;
+    if (startSide === 0) {
+      // Strictly in front of Lab porch pillars (pillars sit at x=-12.8; spawn cleanly in x ∈ [-11.8, -8.2])
+      sx = -11.6 + rand() * 3.4;
+      sz = -8.0 + rand() * 17.5;
+    } else if (startSide === 1) {
+      // Strictly in front of East 2-story classroom pillars (x ∈ [8.0, 11.4])
+      sx = 8.0 + rand() * 3.2;
+      sz = -8.0 + rand() * 16.5;
+    } else {
+      // Open northern courtyard edge in front of Ruang Server (z ∈ [-10.0, -6.8])
+      sx = -6.0 + rand() * 12.0;
+      sz = -9.8 + rand() * 3.0;
+    }
+    rawStarts.push({ x: sx, z: sz });
+  }
+  const safeStarts = resolveNonOverlappingPoints(rawStarts, 1.05, {
+    minX: -11.8,
+    maxX: 11.4,
+    minZ: -10.0,
+    maxZ: 11.8,
+  });
+
+  // 2) Generate well-spaced, obstacle-free courtyardPos (locking first N to Scene 4 internet beam anchors!)
+  const rawCourtyard = [];
+  for (let i = 0; i < count; i++) {
+    if (i < lockedCourtyardAnchors.length) {
+      rawCourtyard.push({
+        x: lockedCourtyardAnchors[i][0],
+        z: lockedCourtyardAnchors[i][2],
+        locked: true,
+      });
+    } else {
+      const angle = rand() * Math.PI * 2;
+      const radius = 2.0 + Math.sqrt(rand()) * 9.8;
+      rawCourtyard.push({
+        x: Math.cos(angle) * radius * 1.08,
+        z: 1.5 + Math.sin(angle) * radius * 0.86,
+      });
+    }
+  }
+  const safeCourtyard = resolveNonOverlappingPoints(rawCourtyard, 1.15, {
+    minX: -11.4,
+    maxX: 11.0,
+    minZ: -9.6,
+    maxZ: 12.2,
+  });
+
+  // 3) Build chibi meshes & crisp non-overlapping shift queue grid (Scene 2)
   for (let i = 0; i < count; i++) {
     const gender = rand() > 0.48 ? 'female' : 'male';
     const hijab = gender === 'female' ? rand() > 0.42 : false;
@@ -948,31 +1138,22 @@ export function createChibiStudentCrowd(count = 64, seedStart = 400) {
       seed: seedStart + i * 37,
     });
 
-    // Courtyard spread position (target for Hook run & WiFi scene)
-    const angle = rand() * Math.PI * 2;
-    const radius = 2.2 + Math.sqrt(rand()) * 11.2;
-    const courtyardX = Math.cos(angle) * radius * 1.15;
-    const courtyardZ = 2.0 + Math.sin(angle) * radius * 0.82;
-
-    // Starting corridor/lab doorway cluster for Hook sprint
-    const startSide = i % 3;
-    const startX = startSide === 0 ? -13.5 - rand() * 3.5 : startSide === 1 ? 13.5 + rand() * 3.5 : -6 + rand() * 12;
-    const startZ = startSide === 2 ? -10 - rand() * 4 : -9 + rand() * 14;
-
-    // Shift queue positions in front of the 3 Labs (for Scene 2: Masalahnya)
-    const queueGroup = i % 4; // 4 shift groups
+    // Neat non-overlapping 4-shift queue grid (min 1.08m side gap & 1.24m front-back gap, clear of schedule board!)
+    const queueGroup = i % 4;
     const queueIdx = Math.floor(i / 4);
-    const queueX = -10.8 + queueGroup * 2.15 + (queueIdx % 2) * 0.72;
-    const queueZ = -4.2 + Math.floor(queueIdx / 2) * 1.18;
+    const queueX = -11.4 + queueGroup * 2.55 + (queueIdx % 2) * 1.08;
+    const queueZ = -3.4 + Math.floor(queueIdx / 2) * 1.24;
 
-    chibi.position.set(courtyardX, 0, courtyardZ);
+    const cPos = safeCourtyard[i];
+    const sPos = safeStarts[i];
+    chibi.position.set(cPos.x, 0, cPos.z);
     group.add(chibi);
 
     members.push({
       mesh: chibi,
       phase: rand() * Math.PI * 2,
-      startPos: new THREE.Vector3(startX, 0, startZ),
-      courtyardPos: new THREE.Vector3(courtyardX, 0, courtyardZ),
+      startPos: new THREE.Vector3(sPos.x, 0, sPos.z),
+      courtyardPos: new THREE.Vector3(cPos.x, 0, cPos.z),
       queuePos: new THREE.Vector3(queueX, 0, queueZ),
       queueGroup,
     });

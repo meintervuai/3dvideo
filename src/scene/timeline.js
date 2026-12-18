@@ -173,7 +173,7 @@ export const SCENES = [
     name: 'Hasilnya — Ujian Lancar & Nilai Cepat',
     start: 34.2,
     end: 38.95,
-    isIndoor: false,
+    isIndoor: true,
     showLogo: false,
     voCue: 'Ujian jadi lancar. Siswa selesai, guru langsung lihat nilainya.',
     lines: [
@@ -294,11 +294,16 @@ export const SOLID_OBSTACLES = [
   { name: 'Meeting Room Right Wall', min: [-29.0, 0.0, 39.4], max: [-28.4, 4.9, 48.5] },
   // Meeting Room Roof
   { name: 'Meeting Room Roof', min: [-39.9, 4.5, 39.2], max: [-28.1, 5.0, 48.8] },
-  // Exam Classroom Walls & Roof (Scene 3, open on +Z)
+  // Exam Classroom Walls & Roof (Scene 3 & Scene 8, open on +Z)
   { name: 'Exam Classroom Back Wall', min: [-5.4, 0.0, 41.2], max: [5.4, 4.7, 41.7] },
   { name: 'Exam Classroom Left Wall', min: [-5.4, 0.0, 41.2], max: [-4.9, 4.7, 50.8] },
   { name: 'Exam Classroom Right Wall', min: [4.9, 0.0, 41.2], max: [5.4, 4.7, 50.8] },
   { name: 'Exam Classroom Roof', min: [-5.6, 4.35, 41.0], max: [5.6, 4.8, 51.0] },
+  // Teachers Room / Ruang Guru Walls & Roof (Scene 9 @ x=0, z=62, open on +Z)
+  { name: 'Teachers Room Back Wall', min: [-5.6, 0.0, 57.3], max: [5.6, 4.9, 57.8] },
+  { name: 'Teachers Room Left Wall', min: [-5.6, 0.0, 57.3], max: [-5.2, 4.9, 66.6] },
+  { name: 'Teachers Room Right Wall', min: [5.2, 0.0, 57.3], max: [5.6, 4.9, 66.6] },
+  { name: 'Teachers Room Roof', min: [-5.8, 4.55, 57.2], max: [5.8, 4.9, 66.8] },
   // Teacher Home Lower Floor (Scene 10 @ x=22, z=43)
   { name: 'Home Lower Floor', min: [17.0, 0.0, 38.5], max: [27.0, 3.9, 47.5] },
 ];
@@ -377,13 +382,13 @@ export function evaluateCamera(timeSec) {
     }
 
     case 'masalah': {
-      // CBT many shifts: ENTIRE Schedule board ("Hari 4") cleanly on LEFT side,
-      // student shift queues neatly on center-right & foreground
+      // CBT many shifts: Schedule board ("Hari 4" + hours + spinning clock + PAGI/SIANG/SORE badge)
+      // plus arcing Sun & long student shift queues
       return {
         sceneId: scene.id,
         isIndoor: false,
-        position: lerpVec3([-5.8, 5.4, 12.2], [-7.2, 4.3, 9.2], e),
-        target: lerpVec3([-8.6, 2.15, -5.2], [-8.8, 2.05, -5.4], e),
+        position: lerpVec3([-5.4, 5.2, 13.0], [-6.8, 4.4, 10.6], e),
+        target: lerpVec3([-8.6, 2.75, -5.4], [-8.8, 2.65, -5.6], e),
         fov: 48,
       };
     }
@@ -410,33 +415,34 @@ export function evaluateCamera(timeSec) {
     }
 
     case 'solusi': {
-      if (u < 0.60) {
-        const k = smoothstep(u / 0.60);
+      if (u < 0.70) {
+        const k = smoothstep(u / 0.70);
         return {
           sceneId: scene.id,
           isIndoor: false,
-          position: lerpVec3([6.8, 4.4, -4.5], [5.8, 5.2, -7.2], k),
-          target: lerpVec3([0.0, 1.4, -12.5], [0.0, 1.7, -17.5], k),
-          fov: 45,
+          position: lerpVec3([7.2, 4.2, -4.8], [6.4, 4.8, -8.2], k),
+          target: lerpVec3([0.0, 1.35, -10.8], [0.0, 1.55, -16.8], k),
+          fov: 46,
         };
       }
-      const k = smoothstep((u - 0.60) / 0.40);
+      const k = smoothstep((u - 0.70) / 0.30);
       return {
         sceneId: scene.id,
         isIndoor: false,
-        position: lerpVec3([5.8, 5.2, -7.2], [12.5, 18.0, 12.5], k),
-        target: lerpVec3([0.0, 1.7, -17.5], [0.0, 2.2, -7.5], k),
-        fov: lerp(45, 50, k),
+        position: lerpVec3([6.4, 4.8, -8.2], [12.5, 18.0, 12.5], k),
+        target: lerpVec3([0.0, 1.55, -16.8], [0.0, 2.2, -7.5], k),
+        fov: lerp(46, 50, k),
       };
     }
 
     case 'wifi_sekolah': {
+      // Showcase the glowing 3D School WiFi Router AP mounted cleanly on RUANG SERVER roof ridge & pull back to connected students
       const k = smootherstep(u);
       return {
         sceneId: scene.id,
         isIndoor: false,
-        position: lerpVec3([3.5, 13.5, 11.5], [5.5, 25.5, 32.0], k),
-        target: lerpVec3([0.0, 4.2, -7.5], [0.0, 2.4, -4.5], k),
+        position: lerpVec3([2.4, 11.2, 4.2], [5.2, 22.8, 25.0], k),
+        target: lerpVec3([0.0, 7.6, -17.8], [0.0, 4.2, -9.5], k),
         fov: 48,
       };
     }
@@ -455,50 +461,38 @@ export function evaluateCamera(timeSec) {
     }
 
     case 'hasilnya': {
-      // Phase 1 (0..0.40): Start far then zoom in on 5 students pressing Finish -> green checkmarks pop
-      // Phase 2 (0.40..0.72): Smoothly sweep right to big generic Score Board + 2 celebrating teachers + confetti
-      // Phase 3 (0.72..1.0): Gentle celebratory glide across scoreboard & confetti
+      // Scene 8 INSIDE classroom (examClassroom @ x=0, z=46):
+      // Phase 1 (0..0.40): Seated students finish CBT on phones -> green checkmarks pop & hands raise
+      // Phase 2 (0.40..1.0): Wide classroom framing showing celebrating students + teacher + HASIL UJIAN CBT screen + confetti
       if (u < 0.40) {
         const k = smootherstep(u / 0.40);
         return {
           sceneId: scene.id,
-          isIndoor: false,
-          position: lerpVec3([-9.5, 7.6, 16.0], [-2.3, 2.4, 11.6], k),
-          target: lerpVec3([-2.3, 1.35, 4.5], [-2.3, 1.5, 4.6], k),
-          fov: 46,
-        };
-      }
-      if (u < 0.72) {
-        const k = smootherstep((u - 0.40) / 0.32);
-        return {
-          sceneId: scene.id,
-          isIndoor: false,
-          position: lerpVec3([-2.3, 2.4, 11.6], [3.2, 3.2, 15.2], k),
-          target: lerpVec3([-2.3, 1.5, 4.6], [5.1, 2.35, 2.4], k),
+          isIndoor: true,
+          position: lerpVec3([1.65, 2.55, 53.8], [0.65, 2.38, 51.8], k),
+          target: lerpVec3([-0.25, 1.50, 46.2], [-0.15, 1.85, 44.2], k),
           fov: 48,
         };
       }
-      const k = smoothstep((u - 0.72) / 0.28);
+      const k = smootherstep((u - 0.40) / 0.60);
       return {
         sceneId: scene.id,
-        isIndoor: false,
-        position: lerpVec3([3.2, 3.2, 15.2], [3.9, 3.35, 14.2], k),
-        target: lerpVec3([5.1, 2.35, 2.4], [5.1, 2.45, 2.4], k),
-        fov: 48,
+        isIndoor: true,
+        position: lerpVec3([0.65, 2.38, 51.8], [-0.45, 2.48, 53.6], k),
+        target: lerpVec3([-0.15, 1.85, 44.2], [-0.30, 2.02, 41.8], k),
+        fov: 49,
       };
     }
 
     case 'bonus_dapodik': {
-      const angle = lerp(-0.22, 0.22, e);
-      const radius = 8.4;
-      const cx = Math.sin(angle) * radius;
-      const cz = -22.2 + Math.cos(angle) * radius;
+      // Scene 9 INSIDE Ruang Guru (teachersRoom @ x=0, z=62):
+      // Elevated 3/4 view over 3 seated teachers using open Dapodik & e-Rapor laptops linked to Server Rack + both full wall monitors!
       return {
         sceneId: scene.id,
         isIndoor: true,
-        position: [cx, lerp(2.1, 2.3, e), cz],
-        target: [0.0, 2.05, -22.6],
-        fov: 48,
+        position: lerpVec3([-0.85, 3.12, 71.8], [0.85, 3.04, 71.2], e),
+        target: lerpVec3([0.0, 1.68, 59.5], [0.0, 1.72, 59.5], e),
+        fov: 49,
       };
     }
 
@@ -524,13 +518,13 @@ export function evaluateCamera(timeSec) {
     }
 
     case 'sekolah_anda': {
-      // Meeting room with large TV displaying DM chat to @edteknoinovasi + "Cerita saja dulu" — 100% uncropped!
+      // Meeting room framing ALL 3 seated leadership/teachers on meeting chairs around conference table + full DM TV
       return {
         sceneId: scene.id,
         isIndoor: true,
-        position: lerpVec3([-32.6, 2.65, 53.0], [-34.6, 2.48, 50.2], e),
-        target: lerpVec3([-34.0, 2.38, 40.2], [-34.0, 2.45, 40.2], e),
-        fov: 48,
+        position: lerpVec3([-33.1, 2.58, 53.5], [-34.8, 2.48, 52.1], e),
+        target: lerpVec3([-34.0, 1.90, 42.2], [-34.0, 1.98, 42.0], e),
+        fov: 49,
       };
     }
 

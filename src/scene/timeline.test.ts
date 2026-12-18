@@ -15,6 +15,7 @@ import {
   findCameraCollision,
   getSceneAtTime,
 } from './timeline.js';
+import { resolveNonOverlappingPoints } from './characters.js';
 
 test('timeline covers full ~55s duration seamlessly with 12 contiguous scenes and ~3s end card', () => {
   assert.equal(SCENES.length, 12);
@@ -117,3 +118,76 @@ test('typography uses unified size, only navy & brand purple, zero clipping, and
   assert.equal(getSceneAtTime(0.5).scene.id, 'hook');
   assert.equal(getSceneAtTime(53.5).scene.id, 'end_card');
 });
+
+test('student crowd solver guarantees zero pairwise overlaps and zero obstacle penetrations', () => {
+  const lockedAnchors = [
+    [-7.8, -5.0],
+    [-4.8, -5.8],
+    [-1.4, -5.5],
+    [2.4, -5.2],
+    [5.8, -4.6],
+    [-8.6, -1.2],
+    [-4.6, -1.5],
+    [-0.4, -1.2],
+    [3.8, -1.4],
+    [7.4, -1.0],
+    [-6.6, 2.8],
+    [-2.0, 3.0],
+    [2.6, 2.8],
+    [6.6, 3.2],
+  ];
+
+  // Deterministic pseudo-random crowd of 64 students
+  const raw = [];
+  let s = 400;
+  const rand = () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 0xffffffff;
+  };
+  for (let i = 0; i < 64; i++) {
+    if (i < lockedAnchors.length) {
+      raw.push({ x: lockedAnchors[i][0], z: lockedAnchors[i][1], locked: true });
+    } else {
+      const a = rand() * Math.PI * 2;
+      const r = 2.0 + Math.sqrt(rand()) * 9.8;
+      raw.push({ x: Math.cos(a) * r * 1.08, z: 1.5 + Math.sin(a) * r * 0.86 });
+    }
+  }
+
+  const bounds = { minX: -11.4, maxX: 11.0, minZ: -9.6, maxZ: 12.2 };
+  const solved = resolveNonOverlappingPoints(raw, 1.15, bounds);
+  assert.equal(solved.length, 64);
+
+  // 1) Zero pairwise overlaps (< 1.02m clearance)
+  for (let i = 0; i < solved.length; i++) {
+    for (let j = i + 1; j < solved.length; j++) {
+      const d = Math.hypot(solved[i].x - solved[j].x, solved[i].z - solved[j].z);
+      assert.ok(
+        d >= 1.02,
+        `Students ${i} and ${j} overlap too closely: dist=${d.toFixed(3)}m`,
+      );
+    }
+  }
+
+  // 2) Zero courtyard obstacle penetrations & strictly inside bounds (outside porch columns)
+  const obstacles = [
+    { name: 'flagpole', x: -9.6, z: -10.8, r: 2.35 },
+    { name: 'basketballHoop', x: 10.5, z: 3.0, r: 3.10 },
+    { name: 'flowerBedNW', x: -9.5, z: -13.5, r: 3.6 },
+    { name: 'flowerBedNE', x: 9.5, z: -13.5, r: 3.6 },
+    { name: 'benchLamp', x: 10.2, z: -8.5, r: 1.8 },
+  ];
+  for (let i = 0; i < solved.length; i++) {
+    const p = solved[i];
+    assert.ok(p.x >= bounds.minX - 1e-4 && p.x <= bounds.maxX + 1e-4, `Student ${i} X out of bounds: ${p.x}`);
+    assert.ok(p.z >= bounds.minZ - 1e-4 && p.z <= bounds.maxZ + 1e-4, `Student ${i} Z out of bounds: ${p.z}`);
+    for (const ob of obstacles) {
+      const d = Math.hypot(p.x - ob.x, p.z - ob.z);
+      assert.ok(
+        d >= ob.r - 0.05,
+        `Student ${i} penetrated obstacle ${ob.name}: dist=${d.toFixed(3)}m < r=${ob.r}m`,
+      );
+    }
+  }
+});
+

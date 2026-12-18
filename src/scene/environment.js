@@ -22,7 +22,9 @@ import {
   createHipRoof,
   createLowPolyMotorbike,
   createLowPolyTree,
+  createMeetingChair,
   createNeighborHouse,
+  createOpenLaptop,
   createParkBench,
   createPottedPlant,
   createSchoolDoor,
@@ -33,6 +35,7 @@ import {
   createSidewalkCurb,
   createTrashBinPair,
   createWallNoticeBoard,
+  createWifiAccessPoint,
 } from './campusProps.js';
 
 export { createServerRack };
@@ -79,9 +82,22 @@ export function createSchoolCampusEnvironment(scene) {
   const root = new THREE.Group();
   scene.add(root);
 
-  // Sky dome & warm-to-cool fog
+  // Sky dome & warm-to-cool fog + animated Sun Orb for Scene 2 Pagi -> Siang -> Sore timelapse
   const sky = createSkyDome(300);
   root.add(sky);
+
+  const daySunGroup = new THREE.Group();
+  const sunCoreMat = new THREE.MeshBasicMaterial({ color: 0xFDE047 });
+  const sunCore = new THREE.Mesh(new THREE.IcosahedronGeometry(1.18, 1), sunCoreMat);
+  const sunHaloMat = new THREE.MeshBasicMaterial({
+    color: 0xFDBA74,
+    transparent: true,
+    opacity: 0.30,
+  });
+  const sunHalo = new THREE.Mesh(new THREE.IcosahedronGeometry(1.88, 1), sunHaloMat);
+  daySunGroup.add(sunCore, sunHalo);
+  daySunGroup.visible = false;
+  root.add(daySunGroup);
 
   // --- EXTENDED GROUND TERRAIN (No floating void!) ---
   const meadow = createFacetedMesh(
@@ -1175,9 +1191,9 @@ export function createSchoolCampusEnvironment(scene) {
     root.add(tree);
   });
 
-  // --- SCENE 2 PROP: SCHEDULE BOARD UP TO "HARI 4" (SHIFTED TO THE LEFT) ---
+  // --- SCENE 2 PROP: SCHEDULE BOARD UP TO "HARI 4" WITH HOURS + SPINNING CLOCK + PAGI/SIANG/SORE BADGES ---
   const scheduleBoardGroup = new THREE.Group();
-  const schedTex = createCanvasSignTexture(640, 520, (ctx, w, h) => {
+  const schedTex = createCanvasSignTexture(680, 560, (ctx, w, h) => {
     ctx.fillStyle = '#FFFFFF';
     roundRect(ctx, 0, 0, w, h, 26);
     ctx.fill();
@@ -1190,48 +1206,132 @@ export function createSchoolCampusEnvironment(scene) {
     roundRect(ctx, 20, 20, w - 40, 74, 14);
     ctx.fill();
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
+    ctx.font = '800 33px "Plus Jakarta Sans", sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('JADWAL UJIAN CBT', w / 2, 68);
+    ctx.fillText('JADWAL UJIAN CBT (PAGI – SORE)', w / 2, 68);
 
     const days = [
-      ['HARI 1', 'Shift 1 - 3', '#3B82F6'],
-      ['HARI 2', 'Shift 4 - 6', '#6366F1'],
-      ['HARI 3', 'Shift 7 - 9', '#F59E0B'],
-      ['HARI 4', 'Shift 10 - 12', '#DC2626'],
+      ['HARI 1', 'Shift 1 – 3', '07.00 – 16.00 WIB', '#3B82F6'],
+      ['HARI 2', 'Shift 4 – 6', '07.00 – 16.00 WIB', '#6366F1'],
+      ['HARI 3', 'Shift 7 – 9', '07.00 – 16.00 WIB', '#F59E0B'],
+      ['HARI 4', 'Shift 10 – 12', '07.00 – 16.00 · Molor!', '#DC2626'],
     ];
-    days.forEach(([day, shift, col], i) => {
-      const y = 114 + i * 94;
+    days.forEach(([day, shift, hours, col], i) => {
+      const y = 114 + i * 104;
       ctx.fillStyle = i === 3 ? '#FEE2E2' : '#F8FAFC';
-      roundRect(ctx, 26, y, w - 52, 78, 14);
+      roundRect(ctx, 26, y, w - 52, 88, 14);
       ctx.fill();
       ctx.fillStyle = col;
-      roundRect(ctx, 38, y + 14, 165, 50, 10);
+      roundRect(ctx, 38, y + 14, 152, 60, 10);
       ctx.fill();
       ctx.fillStyle = '#FFFFFF';
       ctx.font = '800 28px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(day, 120, y + 48);
+      ctx.fillText(day, 114, y + 54);
 
       ctx.fillStyle = i === 3 ? '#991B1B' : '#0F2044';
-      ctx.font = '700 28px "Plus Jakarta Sans", sans-serif';
+      ctx.font = '800 27px "Plus Jakarta Sans", sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(shift, 226, y + 48);
+      ctx.fillText(shift, 212, y + 42);
+
+      ctx.fillStyle = i === 3 ? '#DC2626' : '#475569';
+      ctx.font = '700 22px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(hours, 212, y + 73);
     });
   });
 
   const sbStandL = createFacetedMesh(new THREE.BoxGeometry(0.16, 3.6, 0.16), 0x334155, { seed: 400 });
-  sbStandL.position.set(-1.7, 1.8, 0);
+  sbStandL.position.set(-1.75, 1.8, 0);
   const sbStandR = createFacetedMesh(new THREE.BoxGeometry(0.16, 3.6, 0.16), 0x334155, { seed: 401 });
-  sbStandR.position.set(1.7, 1.8, 0);
-  const sbFrame = createFacetedMesh(new THREE.BoxGeometry(4.1, 3.35, 0.18), 0x0F2044, { seed: 402 });
+  sbStandR.position.set(1.75, 1.8, 0);
+  const sbFrame = createFacetedMesh(new THREE.BoxGeometry(4.25, 3.5, 0.18), 0x0F2044, { seed: 402 });
   sbFrame.position.set(0, 2.75, 0);
   const sbFace = new THREE.Mesh(
-    new THREE.PlaneGeometry(3.92, 3.18),
+    new THREE.PlaneGeometry(4.06, 3.32),
     new THREE.MeshBasicMaterial({ map: schedTex }),
   );
   sbFace.position.set(0, 2.75, 0.10);
   scheduleBoardGroup.add(sbStandL, sbStandR, sbFrame, sbFace);
+
+  // 3D Spinning Shift Clock mounted cleanly above top-right of CBT Schedule Board (zero overlap with header!)
+  const shiftClockGroup = new THREE.Group();
+  shiftClockGroup.position.set(1.74, 5.02, 0.14);
+  const scRim = createFacetedMesh(new THREE.CylinderGeometry(0.62, 0.62, 0.14, 16), 0x0F2044, { seed: 405 });
+  scRim.rotation.x = Math.PI / 2;
+  const shiftClockFace = new THREE.Mesh(
+    new THREE.CircleGeometry(0.52, 16),
+    new THREE.MeshBasicMaterial({ color: 0xFFFFFF }),
+  );
+  shiftClockFace.position.z = 0.08;
+  // Clock hour ticks
+  for (let h = 0; h < 12; h++) {
+    const a = (h / 12) * Math.PI * 2;
+    const tick = new THREE.Mesh(
+      new THREE.BoxGeometry(0.035, h % 3 === 0 ? 0.10 : 0.06, 0.02),
+      new THREE.MeshBasicMaterial({ color: 0x0F2044 }),
+    );
+    tick.position.set(Math.sin(a) * 0.41, Math.cos(a) * 0.41, 0.09);
+    tick.rotation.z = -a;
+    shiftClockGroup.add(tick);
+  }
+  const shiftClockHour = new THREE.Group();
+  shiftClockHour.position.z = 0.10;
+  const scHourBar = new THREE.Mesh(
+    new THREE.BoxGeometry(0.055, 0.28, 0.02),
+    new THREE.MeshBasicMaterial({ color: 0x0F2044 }),
+  );
+  scHourBar.position.y = 0.11;
+  shiftClockHour.add(scHourBar);
+
+  const shiftClockMinute = new THREE.Group();
+  shiftClockMinute.position.z = 0.115;
+  const scMinBar = new THREE.Mesh(
+    new THREE.BoxGeometry(0.038, 0.40, 0.02),
+    new THREE.MeshBasicMaterial({ color: 0xDC2626 }),
+  );
+  scMinBar.position.y = 0.17;
+  shiftClockMinute.add(scMinBar);
+
+  const scPin = new THREE.Mesh(
+    new THREE.SphereGeometry(0.055, 8, 8),
+    new THREE.MeshBasicMaterial({ color: 0xDC2626 }),
+  );
+  scPin.position.z = 0.125;
+  shiftClockGroup.add(scRim, shiftClockFace, shiftClockHour, shiftClockMinute, scPin);
+  scheduleBoardGroup.add(shiftClockGroup);
+
+  // Live Time-of-Day Badges above Schedule Board (PAGI -> SIANG -> SORE)
+  const todSpecs = [
+    { key: 'pagi', label: 'PAGI  ·  07.30 WIB', bg: '#FEF3C7', border: '#F59E0B', text: '#92400E' },
+    { key: 'siang', label: 'SIANG  ·  12.30 WIB', bg: '#E0F2FE', border: '#0284C7', text: '#0C4A6E' },
+    { key: 'sore', label: 'SORE  ·  16.30 WIB', bg: '#FFEDD5', border: '#EA580C', text: '#9A3412' },
+  ];
+  const todBadges = {};
+  todSpecs.forEach((spec) => {
+    const tex = createCanvasSignTexture(440, 96, (ctx, w, h) => {
+      ctx.fillStyle = spec.bg;
+      roundRect(ctx, 4, 4, w - 8, h - 8, 22);
+      ctx.fill();
+      ctx.strokeStyle = spec.border;
+      ctx.lineWidth = 8;
+      roundRect(ctx, 6, 6, w - 12, h - 12, 20);
+      ctx.stroke();
+      ctx.fillStyle = spec.text;
+      ctx.font = '800 34px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(spec.label, w / 2, h / 2 + 2);
+    });
+    const mesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.75, 0.62),
+      new THREE.MeshBasicMaterial({ map: tex, transparent: true }),
+    );
+    mesh.position.set(-0.46, 5.02, 0.14);
+    mesh.visible = spec.key === 'pagi';
+    scheduleBoardGroup.add(mesh);
+    todBadges[spec.key] = mesh;
+  });
+
   // Placed cleanly shifted LEFT inside the Scene 2 portrait frame (zero edge clipping!)
   scheduleBoardGroup.position.set(-10.5, 0, -6.2);
   scheduleBoardGroup.rotation.y = 0.26;
@@ -1377,6 +1477,87 @@ export function createSchoolCampusEnvironment(scene) {
     internetPackets.push({ mesh, mat, tOffset: i / 28, lane: i % 3 });
   }
 
+  // Scene 4: Multi-student phone internet uplinks fanning from 14 students across courtyard into choked Internet bottleneck!
+  const studentInternetGroup = new THREE.Group();
+  studentInternetGroup.visible = false;
+  root.add(studentInternetGroup);
+
+  const bottleneckPt = new THREE.Vector3(-0.7, 11.4, -22.2);
+  const bottleneckRingMat = new THREE.MeshBasicMaterial({
+    color: 0xEF4444,
+    transparent: true,
+    opacity: 0.85,
+  });
+  const bottleneckRing = new THREE.Mesh(
+    new THREE.TorusGeometry(1.15, 0.18, 6, 18),
+    bottleneckRingMat,
+  );
+  bottleneckRing.rotation.x = Math.PI / 2;
+  bottleneckRing.position.copy(bottleneckPt);
+  studentInternetGroup.add(bottleneckRing);
+
+  const studentOriginCoords = [
+    [-9.2, 1.05, -2.5],
+    [-6.4, 1.05, 1.8],
+    [-4.8, 1.05, 6.2],
+    [-2.2, 1.05, -1.2],
+    [-1.4, 1.05, 3.6],
+    [0.6, 1.05, 7.8],
+    [2.1, 1.05, -3.4],
+    [3.8, 1.05, 1.2],
+    [5.2, 1.05, 5.4],
+    [7.8, 1.05, -1.8],
+    [8.6, 1.05, 3.2],
+    [-7.8, 1.05, 5.1],
+    [0.2, 1.05, -4.8],
+    [4.4, 1.05, 8.2],
+  ];
+  const studentUplinkMat = new THREE.MeshBasicMaterial({
+    color: 0x60A5FA,
+    transparent: true,
+    opacity: 0.44,
+  });
+  const studentUplinkPackets = [];
+  const studentLoadingRings = [];
+  const smallPacketGeo = new THREE.IcosahedronGeometry(0.24, 0);
+  const loadRingGeo = new THREE.TorusGeometry(0.42, 0.075, 5, 12, Math.PI * 1.45);
+
+  studentOriginCoords.forEach(([sx, sy, sz], idx) => {
+    const startV = new THREE.Vector3(sx, sy, sz);
+    const midV = new THREE.Vector3(
+      sx * 0.42,
+      6.4 + (idx % 3) * 0.65,
+      (sz + bottleneckPt.z) * 0.52,
+    );
+    const curve = new THREE.QuadraticBezierCurve3(startV, midV, bottleneckPt);
+    const tube = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 18, 0.065, 5, false),
+      studentUplinkMat,
+    );
+    studentInternetGroup.add(tube);
+
+    // 2 animated traffic spheres per student phone flying up to the choked bottleneck
+    for (let k = 0; k < 2; k++) {
+      const pMat = new THREE.MeshBasicMaterial({ color: 0x3B82F6 });
+      const pMesh = new THREE.Mesh(smallPacketGeo, pMat);
+      studentInternetGroup.add(pMesh);
+      studentUplinkPackets.push({
+        mesh: pMesh,
+        mat: pMat,
+        curve,
+        offset: (idx * 0.13 + k * 0.5) % 1.0,
+      });
+    }
+
+    // Floating red spinning loading/buffer ring above each student's phone
+    const lMat = new THREE.MeshBasicMaterial({ color: 0xEF4444 });
+    const lMesh = new THREE.Mesh(loadRingGeo, lMat);
+    lMesh.position.set(sx, 2.25, sz);
+    lMesh.rotation.x = -0.35;
+    studentInternetGroup.add(lMesh);
+    studentLoadingRings.push({ mesh: lMesh, mat: lMat, phase: idx * 0.7 });
+  });
+
   const lanPulses = [];
   const lanTargets = [
     new THREE.Vector3(-15, 3.6, -8.5),
@@ -1395,83 +1576,82 @@ export function createSchoolCampusEnvironment(scene) {
     }
   }
 
-  // --- SCENE 6: ELEVATED ROOF-LEVEL WIFI ACCESS POINTS, CONSTANT-WIDTH WAVES & BRIDGE ARCS ---
+  // --- SCENE 6: PROMINENT LIT-UP 3D SCHOOL WIFI ROUTERS/APs + PULSING WIFI ICON ARCS + DIRECT STUDENT BEAMS ---
   const wifiGroup = new THREE.Group();
   wifiGroup.visible = false;
   root.add(wifiGroup);
 
-  const apCoords = [
-    [0.0, 7.1, -19.5],
-    [-14.5, 5.4, -1.0],
-    [14.5, 8.6, -1.0],
+  // Hero School WiFi Access Point mounted cleanly ON TOP of the Ruang Server roof ridge (y=6.85 -> ZERO roof clipping!) + 2 ridge-mounted wing APs
+  const wifiAps = [];
+  const apSpecs = [
+    { pos: [0.0, 6.85, -19.5], scale: 1.42, ry: 0, seed: 960 },
+    { pos: [-19.5, 6.85, -1.0], scale: 1.05, ry: Math.PI / 2, seed: 970 },
+    { pos: [19.5, 10.35, -1.0], scale: 1.05, ry: -Math.PI / 2, seed: 980 },
   ];
-  apCoords.forEach(([ax, ay, az], idx) => {
-    const apNode = new THREE.Group();
-    apNode.position.set(ax, ay, az);
-    const base = createFacetedMesh(new THREE.CylinderGeometry(0.45, 0.55, 0.24, 8), 0x0F2044, {
-      seed: 960 + idx,
-    });
-    const dome = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.36, 1),
-      new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x6D28D9 : 0x22C55E }),
-    );
-    dome.position.y = 0.28;
-    apNode.add(base, dome);
-    wifiGroup.add(apNode);
+  apSpecs.forEach((spec) => {
+    const ap = createWifiAccessPoint(spec.scale, spec.seed);
+    ap.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+    ap.rotation.y = spec.ry;
+    wifiGroup.add(ap);
+    wifiAps.push(ap);
   });
 
+  const wifiOrigin = new THREE.Vector3(0.0, 9.05, -19.5);
   const wifiArcTargets = [
-    new THREE.Vector3(-14.5, 5.6, -1.0),
-    new THREE.Vector3(14.5, 8.8, -1.0),
-    new THREE.Vector3(-6.0, 5.5, 7.5),
-    new THREE.Vector3(6.0, 5.5, 7.5),
+    new THREE.Vector3(-19.5, 8.35, -1.0),
+    new THREE.Vector3(19.5, 11.85, -1.0),
+    new THREE.Vector3(-7.2, 1.5, 2.2),
+    new THREE.Vector3(-2.4, 1.5, 5.4),
+    new THREE.Vector3(2.8, 1.5, 4.8),
+    new THREE.Vector3(7.4, 1.5, 1.8),
+    new THREE.Vector3(-4.2, 1.5, -3.2),
+    new THREE.Vector3(4.2, 1.5, -3.2),
   ];
-  const wifiOrigin = new THREE.Vector3(0.0, 7.4, -19.5);
   const wifiArcCurves = [];
   wifiArcTargets.forEach((tgt, idx) => {
     const mid = new THREE.Vector3(
       (wifiOrigin.x + tgt.x) * 0.5,
-      Math.max(wifiOrigin.y, tgt.y) + 4.2,
+      Math.max(wifiOrigin.y, tgt.y) + (idx < 2 ? 3.2 : 2.2),
       (wifiOrigin.z + tgt.z) * 0.5,
     );
     const curve = new THREE.QuadraticBezierCurve3(wifiOrigin, mid, tgt);
     wifiArcCurves.push(curve);
     const tube = new THREE.Mesh(
-      new THREE.TubeGeometry(curve, 28, 0.10, 6, false),
+      new THREE.TubeGeometry(curve, 24, idx < 2 ? 0.11 : 0.075, 6, false),
       new THREE.MeshBasicMaterial({
-        color: idx < 2 ? 0x8B5CF6 : 0x38BDF8,
+        color: idx % 2 === 0 ? 0x38BDF8 : 0x8B5CF6,
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.62,
       }),
     );
     wifiGroup.add(tube);
   });
 
   const wifiRings = [];
-  const baseRadii = [3.5, 7.0, 10.5, 14.0];
+  const baseRadii = [3.2, 6.5, 10.0, 13.5];
   for (let r = 0; r < 4; r++) {
-    const torusGeo = new THREE.TorusGeometry(baseRadii[r], 0.13, 6, 48);
+    const torusGeo = new THREE.TorusGeometry(baseRadii[r], 0.14, 6, 48);
     torusGeo.rotateX(Math.PI / 2);
     const ringMat = new THREE.MeshBasicMaterial({
-      color: r % 2 === 0 ? 0x7C3AED : 0x38BDF8,
+      color: r % 2 === 0 ? 0x38BDF8 : 0x7C3AED,
       transparent: true,
-      opacity: 0.78,
+      opacity: 0.82,
     });
     const ring = new THREE.Mesh(torusGeo, ringMat);
-    ring.position.set(0, 7.8, -10.5);
+    ring.position.set(0, 9.05, -19.5);
     wifiGroup.add(ring);
     wifiRings.push({ mesh: ring, mat: ringMat, phase: r / 4, baseRadius: baseRadii[r] });
   }
 
   const wifiPulses = [];
   for (let c = 0; c < wifiArcCurves.length; c++) {
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 3; k++) {
       const bead = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.26, 0),
-        new THREE.MeshBasicMaterial({ color: c % 2 === 0 ? 0xA855F7 : 0x38BDF8 }),
+        new THREE.OctahedronGeometry(0.24, 0),
+        new THREE.MeshBasicMaterial({ color: c % 2 === 0 ? 0x38BDF8 : 0xA855F7 }),
       );
       wifiGroup.add(bead);
-      wifiPulses.push({ mesh: bead, curve: wifiArcCurves[c], offset: k / 4 });
+      wifiPulses.push({ mesh: bead, curve: wifiArcCurves[c], offset: k / 3 });
     }
   }
 
@@ -1606,8 +1786,9 @@ export function createSchoolCampusEnvironment(scene) {
   crRoof.position.set(0, 4.55, 0);
   examClassroom.add(crBack, crWainscotB, crLeft, crRight, crRoof);
 
-  [-2.6, 2.4].forEach((wx, idx) => {
-    const win = createSchoolWindow(2.45, 1.65, 1210 + idx);
+  // Windows placed cleanly outboard at x=-3.6 & +3.6 (width 1.85 -> ZERO overlap with center chalkboard or score screen!)
+  [-3.6, 3.6].forEach((wx, idx) => {
+    const win = createSchoolWindow(1.85, 1.55, 1210 + idx);
     win.rotation.y = Math.PI / 2;
     win.position.set(wx, 2.45, -4.35);
     examClassroom.add(win);
@@ -1633,58 +1814,62 @@ export function createSchoolCampusEnvironment(scene) {
     ctx.font = '700 26px "Plus Jakarta Sans", sans-serif';
     ctx.fillText('Ruang Kelas XI-A  ·  90 Menit', w / 2, 232);
   });
+  const examChalkboardGroup = new THREE.Group();
   const classBoard = new THREE.Mesh(
     new THREE.PlaneGeometry(3.55, 1.5),
     new THREE.MeshBasicMaterial({ map: boardTex }),
   );
-  classBoard.position.set(-0.1, 2.52, -4.34);
-  examClassroom.add(classBoard);
+  classBoard.position.set(0.0, 2.45, -4.34);
 
-  // Chalk ledge + eraser + wall AC + framed Indonesian classroom plaques above chalkboard
+  // Chalk ledge + eraser grouped cleanly with chalkboard so Scene 8 score screen replaces them with zero overlap!
   const chalkLedge = createFacetedMesh(new THREE.BoxGeometry(3.4, 0.08, 0.16), 0x8D5B36, { seed: 1213 });
-  chalkLedge.position.set(-0.1, 1.74, -4.28);
+  chalkLedge.position.set(0.0, 1.68, -4.28);
   const eraser = createFacetedMesh(new THREE.BoxGeometry(0.24, 0.08, 0.10), 0x334155, { seed: 1214 });
-  eraser.position.set(0.95, 1.81, -4.26);
+  eraser.position.set(0.95, 1.75, -4.26);
+  examChalkboardGroup.add(classBoard, chalkLedge, eraser);
+  examClassroom.add(examChalkboardGroup);
+
   const crAc = createFacetedMesh(createBeveledBoxGeometry(1.25, 0.34, 0.28, 0.025), 0xFFFFFF, {
     variance: 0.015,
     seed: 1217,
   });
-  crAc.position.set(3.2, 3.65, -4.24);
-  examClassroom.add(chalkLedge, eraser, crAc);
+  crAc.position.set(3.55, 3.75, -4.24);
+  examClassroom.add(crAc);
 
-  [-1.15, 0.95].forEach((px, idx) => {
-    const picFrame = createFacetedMesh(new THREE.BoxGeometry(0.42, 0.52, 0.05), 0x8B5A3C, {
+  // Framed classroom plaques & wall clock placed cleanly at y=3.86 (strictly ABOVE board & score monitor — zero overlap!)
+  [-1.15, 1.15].forEach((px, idx) => {
+    const picFrame = createFacetedMesh(new THREE.BoxGeometry(0.40, 0.48, 0.05), 0x8B5A3C, {
       seed: 1218 + idx,
     });
-    picFrame.position.set(px, 3.68, -4.36);
+    picFrame.position.set(px, 3.86, -4.36);
     const picInner = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.32, 0.42),
+      new THREE.PlaneGeometry(0.30, 0.38),
       new THREE.MeshBasicMaterial({ color: idx === 0 ? 0xFEF3C7 : 0xE0F2FE }),
     );
-    picInner.position.set(px, 3.68, -4.33);
+    picInner.position.set(px, 3.86, -4.33);
     examClassroom.add(picFrame, picInner);
   });
 
-  const clockRim = createFacetedMesh(new THREE.CylinderGeometry(0.28, 0.28, 0.08, 12), 0x0F2044, {
+  const clockRim = createFacetedMesh(new THREE.CylinderGeometry(0.26, 0.26, 0.08, 12), 0x0F2044, {
     seed: 1215,
   });
   clockRim.rotation.x = Math.PI / 2;
-  clockRim.position.set(-0.1, 3.68, -4.35);
+  clockRim.position.set(0.0, 3.86, -4.35);
   const clockFace = new THREE.Mesh(
-    new THREE.CircleGeometry(0.22, 12),
+    new THREE.CircleGeometry(0.20, 12),
     new THREE.MeshBasicMaterial({ color: 0xFFFFFF }),
   );
-  clockFace.position.set(-0.1, 3.68, -4.30);
+  clockFace.position.set(0.0, 3.86, -4.30);
   const clockHandH = new THREE.Mesh(
-    new THREE.BoxGeometry(0.028, 0.12, 0.01),
+    new THREE.BoxGeometry(0.028, 0.11, 0.01),
     new THREE.MeshBasicMaterial({ color: 0x0F2044 }),
   );
-  clockHandH.position.set(-0.1, 3.72, -4.29);
+  clockHandH.position.set(0.0, 3.90, -4.29);
   const clockHandM = new THREE.Mesh(
-    new THREE.BoxGeometry(0.14, 0.024, 0.01),
+    new THREE.BoxGeometry(0.13, 0.024, 0.01),
     new THREE.MeshBasicMaterial({ color: 0xDC2626 }),
   );
-  clockHandM.position.set(-0.04, 3.68, -4.29);
+  clockHandM.position.set(0.06, 3.86, -4.29);
   examClassroom.add(clockRim, clockFace, clockHandH, clockHandM);
 
   // Left-wall classroom bulletin board (MADING KELAS)
@@ -1762,14 +1947,174 @@ export function createSchoolCampusEnvironment(scene) {
     });
   });
 
-  // Teacher's desk & laptop in front-left corner of classroom
-  const tDesk = createFacetedMesh(createBeveledBoxGeometry(1.55, 0.09, 0.78, 0.02), 0x9C6644, { seed: 1280 });
-  tDesk.position.set(-3.65, 0.86, -3.2);
-  const tDeskBase = createFacetedMesh(new THREE.BoxGeometry(1.38, 0.68, 0.65), 0x7F5539, { seed: 1281 });
-  tDeskBase.position.set(-3.65, 0.52, -3.2);
+  // Teacher's desk & live score laptop in front-left corner of classroom + Scene 8 classroom Live CBT Scoreboard
+  const tDesk = createFacetedMesh(createBeveledBoxGeometry(1.65, 0.09, 0.82, 0.02), 0x9C6644, { seed: 1280 });
+  tDesk.position.set(-3.35, 0.86, -3.2);
+  const tDeskBase = createFacetedMesh(new THREE.BoxGeometry(1.48, 0.68, 0.68), 0x7F5539, { seed: 1281 });
+  tDeskBase.position.set(-3.35, 0.52, -3.2);
   const tPaperStack = createFacetedMesh(new THREE.BoxGeometry(0.32, 0.07, 0.24), 0xFFFFFF, { seed: 1282 });
-  tPaperStack.position.set(-3.25, 0.94, -3.15);
-  examClassroom.add(tDesk, tDeskBase, tPaperStack);
+  tPaperStack.position.set(-2.82, 0.94, -3.12);
+  const tLaptop = createOpenLaptop(scoresTex, 1285);
+  tLaptop.position.set(-3.55, 0.91, -3.22);
+  tLaptop.rotation.y = Math.PI + 0.35;
+  examClassroom.add(tDesk, tDeskBase, tPaperStack, tLaptop);
+
+  // Classroom Live Score Monitor (cleanly replaces chalkboard during Scene 8, strictly below clock/frames & between windows!)
+  const classroomScoreScreen = new THREE.Group();
+  const csFrame = createFacetedMesh(new THREE.BoxGeometry(3.60, 2.25, 0.16), 0x0F2044, { seed: 1288 });
+  const csFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(3.40, 2.06),
+    new THREE.MeshBasicMaterial({ map: scoresTex }),
+  );
+  csFace.position.z = 0.09;
+  classroomScoreScreen.add(csFrame, csFace);
+  classroomScoreScreen.position.set(0.10, 2.38, -4.22);
+  classroomScoreScreen.visible = false;
+  examClassroom.add(classroomScoreScreen);
+
+  // --- SCENE 9: RUANG GURU INTERIOR (3 TEACHERS ON LAPTOPS OPENING DAPODIK & e-RAPOR CONNECTED TO SERVER) ---
+  // Positioned cleanly at (0, 0, 62), open on +Z (camera z ≈ 69.5 <= 120, zero overlap with any other room!)
+  const teachersRoom = new THREE.Group();
+  teachersRoom.position.set(0, 0, 62);
+  teachersRoom.visible = false;
+  root.add(teachersRoom);
+
+  const trFloorTex = createTileGridTexture('#F4ECE0', '#DFD3C1', '#F8F2E8', 6, 4, 4);
+  const trFloor = new THREE.Mesh(
+    new THREE.BoxGeometry(11.2, 0.18, 9.2),
+    new THREE.MeshStandardMaterial({ map: trFloorTex, roughness: 0.85, metalness: 0.04 }),
+  );
+  trFloor.position.y = 0.09;
+  trFloor.receiveShadow = true;
+  teachersRoom.add(trFloor, createClassroomCeilingSet(1470));
+
+  const trBack = createFacetedMesh(new THREE.BoxGeometry(11.2, 4.6, 0.34), 0xFFFBF5, {
+    variance: 0.018,
+    seed: 1401,
+  });
+  trBack.position.set(0, 2.3, -4.45);
+  const trWainscot = createFacetedMesh(new THREE.BoxGeometry(11.0, 1.12, 0.08), 0xE2E8F0, {
+    seed: 1402,
+  });
+  trWainscot.position.set(0, 0.72, -4.25);
+  const trLeft = createFacetedMesh(new THREE.BoxGeometry(0.34, 4.6, 9.2), 0xF8F4EC, {
+    variance: 0.018,
+    seed: 1403,
+  });
+  trLeft.position.set(-5.45, 2.3, 0);
+  const trRight = createFacetedMesh(new THREE.BoxGeometry(0.34, 4.6, 9.2), 0xF8F4EC, {
+    variance: 0.018,
+    seed: 1404,
+  });
+  trRight.position.set(5.45, 2.3, 0);
+  const trRoof = createFacetedMesh(new THREE.BoxGeometry(11.6, 0.30, 9.6), 0xECE8DF, {
+    variance: 0.02,
+    seed: 1405,
+  });
+  trRoof.position.set(0, 4.72, 0);
+  teachersRoom.add(trBack, trWainscot, trLeft, trRight, trRoof);
+
+  // Compact Server Rack in back-center + dual crisp wall displays (DAPODIK LOKAL & e-RAPOR SEKOLAH) framed cleanly inside 9:16
+  const teacherRoomRack = createServerRack(1420);
+  teacherRoomRack.position.set(0, 0.18, -3.65);
+  teacherRoomRack.scale.setScalar(0.82);
+  teachersRoom.add(teacherRoomRack);
+
+  const trDapodikFrame = createFacetedMesh(new THREE.BoxGeometry(2.38, 1.54, 0.14), 0x0F2044, { seed: 1425 });
+  trDapodikFrame.position.set(-1.95, 2.92, -4.18);
+  const trDapodikFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.24, 1.40),
+    new THREE.MeshBasicMaterial({ map: dapodikTex }),
+  );
+  trDapodikFace.position.set(-1.95, 2.92, -4.09);
+
+  const trEraporFrame = createFacetedMesh(new THREE.BoxGeometry(2.38, 1.54, 0.14), 0x0F2044, { seed: 1426 });
+  trEraporFrame.position.set(1.95, 2.92, -4.18);
+  const trEraporFace = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.24, 1.40),
+    new THREE.MeshBasicMaterial({ map: eraporTex }),
+  );
+  trEraporFace.position.set(1.95, 2.92, -4.09);
+  teachersRoom.add(trDapodikFrame, trDapodikFace, trEraporFrame, trEraporFace);
+
+  // Corner plants in Ruang Guru
+  const trPlantL = createPottedPlant(1.1, 1430, 0xF472B6);
+  trPlantL.position.set(-4.35, 0.18, -3.45);
+  const trPlantR = createPottedPlant(1.05, 1431);
+  trPlantR.position.set(4.35, 0.18, -3.45);
+  teachersRoom.add(trPlantL, trPlantR);
+
+  // 3 Teacher Workstations: laptops cleanly offset slightly to the visible side so ALL 3 Dapodik/e-Rapor screens shine clearly & ZERO cables cross any teacher's head!
+  const teacherRoomSeatCoords = [];
+  const teacherRoomPulses = [];
+  const trWorkstations = [
+    { x: -1.78, z: -0.10, ry: 0.34, lapOffX: -0.10, tex: dapodikTex, chairCol: 0x334155, cableCol: 0x38BDF8, midOffX: -1.0 },
+    { x: 0.0, z: 1.05, ry: 0.0, lapOffX: 0.24, tex: eraporTex, chairCol: 0x4C1D95, cableCol: 0xA855F7, midOffX: 0.90 },
+    { x: 1.78, z: -0.10, ry: -0.34, lapOffX: 0.10, tex: eraporTex, chairCol: 0x334155, cableCol: 0x22C55E, midOffX: 1.0 },
+  ];
+  const trServerOrigin = new THREE.Vector3(0, 1.75, -3.55);
+  trWorkstations.forEach((ws, idx) => {
+    const deskG = new THREE.Group();
+    deskG.position.set(ws.x, 0.18, ws.z);
+    deskG.rotation.y = ws.ry;
+
+    const dTop = createFacetedMesh(createBeveledBoxGeometry(1.52, 0.09, 0.82, 0.02), 0xB07A4F, {
+      variance: 0.025,
+      seed: 1440 + idx,
+    });
+    dTop.position.set(0, 0.72, 0);
+    const dLegL = createFacetedMesh(new THREE.BoxGeometry(0.085, 0.70, 0.68), 0x475569, { seed: 1445 + idx });
+    dLegL.position.set(-0.66, 0.35, 0);
+    const dLegR = dLegL.clone();
+    dLegR.position.x = 0.66;
+
+    // Open glowing laptop cleanly angled on desk so camera sees the full Dapodik/e-Rapor UI!
+    const lap = createOpenLaptop(ws.tex, 1450 + idx * 3);
+    lap.position.set(ws.lapOffX, 0.77, -0.06);
+    lap.rotation.y = ws.lapOffX > 0 ? -0.18 : 0.18;
+    lap.scale.setScalar(1.06);
+
+    const mug = createFacetedMesh(new THREE.CylinderGeometry(0.055, 0.05, 0.11, 7), 0xFFFFFF, {
+      seed: 1460 + idx,
+    });
+    mug.position.set(ws.lapOffX > 0 ? -0.52 : 0.52, 0.82, 0.10);
+
+    // Armless ergonomic swivel chair placed cleanly on +Z side facing -Z (zero arm/backrest/skirt clipping!)
+    const chair = createMeetingChair(ws.chairCol, 1465 + idx * 10);
+    chair.position.set(0, 0, 0.78);
+    chair.rotation.y = Math.PI;
+    deskG.add(dTop, dLegL, dLegR, lap, mug, chair);
+    teachersRoom.add(deskG);
+
+    // Seat position in teachersRoom local coordinates (aligned cleanly with chair cushion center!)
+    const seatLocal = new THREE.Vector3(0, 0, 0.78).applyAxisAngle(new THREE.Vector3(0, 1, 0), ws.ry);
+    teacherRoomSeatCoords.push({
+      x: ws.x + seatLocal.x,
+      y: 0.18,
+      z: ws.z + seatLocal.z,
+      ry: ws.ry + Math.PI,
+    });
+
+    // Sleek glowing fiber arc routed cleanly from Server Rack to back of each laptop (zero overlap over teacher heads!)
+    const lapLocalOffset = new THREE.Vector3(ws.lapOffX, 0.90, -0.24).applyAxisAngle(new THREE.Vector3(0, 1, 0), ws.ry);
+    const lapWorldLocal = new THREE.Vector3(ws.x + lapLocalOffset.x, 0.18 + lapLocalOffset.y, ws.z + lapLocalOffset.z);
+    const midPt = new THREE.Vector3(ws.midOffX, 1.55, (ws.z - 3.55) * 0.52);
+    const fCurve = new THREE.QuadraticBezierCurve3(trServerOrigin, midPt, lapWorldLocal);
+    const fTube = new THREE.Mesh(
+      new THREE.TubeGeometry(fCurve, 22, 0.036, 6, false),
+      new THREE.MeshBasicMaterial({ color: ws.cableCol, transparent: true, opacity: 0.72 }),
+    );
+    teachersRoom.add(fTube);
+
+    for (let k = 0; k < 2; k++) {
+      const orb = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.10, 0),
+        new THREE.MeshBasicMaterial({ color: ws.cableCol }),
+      );
+      teachersRoom.add(orb);
+      teacherRoomPulses.push({ mesh: orb, curve: fCurve, offset: (idx * 0.25 + k * 0.5) % 1.0 });
+    }
+  });
 
   // --- SCENE 10: 2ND-FLOOR TEACHER HOME ROOM (CLEAN CUTAWAY, WIDE WINDOW FACING SCHOOL) ---
   const homeBuilding = new THREE.Group();
@@ -1887,10 +2232,10 @@ export function createSchoolCampusEnvironment(scene) {
   const deskLegR = createFacetedMesh(new THREE.BoxGeometry(0.12, 0.86, 0.9), 0x7C5132, { seed: 952 });
   deskLegR.position.set(1.1, 4.48, -2.25);
 
-  const hChairSeat = createFacetedMesh(new THREE.BoxGeometry(0.62, 0.08, 0.56), 0x334155, { seed: 9521 });
-  hChairSeat.position.set(0, 4.48, -1.32);
-  const hChairBack = createFacetedMesh(new THREE.BoxGeometry(0.60, 0.52, 0.08), 0x334155, { seed: 9522 });
-  hChairBack.position.set(0, 4.78, -1.04);
+  const hChairSeat = createFacetedMesh(new THREE.BoxGeometry(0.66, 0.08, 0.58), 0x334155, { seed: 9521 });
+  hChairSeat.position.set(0, 4.46, -1.32);
+  const hChairBack = createFacetedMesh(new THREE.BoxGeometry(0.58, 0.48, 0.08), 0x334155, { seed: 9522 });
+  hChairBack.position.set(0, 4.76, -0.96);
 
   const lampBase = createFacetedMesh(new THREE.CylinderGeometry(0.12, 0.15, 0.06, 6), 0x334155, { seed: 9523 });
   lampBase.position.set(-0.92, 5.01, -2.42);
@@ -1948,20 +2293,22 @@ export function createSchoolCampusEnvironment(scene) {
   connectedPanel.visible = false;
   root.add(connectedPanel);
 
-  const remoteSeg1 = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(20.8, 5.6, 39.8),
-    new THREE.Vector3(24.0, 14.5, 6.0),
+  // Connects seamlessly from teacher's home laptop, threads out open window, & arches high over parking canopy + classroom roof!
+  const remoteSeg1 = new THREE.CubicBezierCurve3(
+    new THREE.Vector3(21.12, 5.45, 40.50),
+    new THREE.Vector3(20.6, 6.85, 36.2),
+    new THREE.Vector3(23.2, 21.5, 8.0),
     new THREE.Vector3(17.5, 15.2, -29.0),
   );
   const remoteSeg2 = new THREE.QuadraticBezierCurve3(
     new THREE.Vector3(17.5, 15.2, -29.0),
-    new THREE.Vector3(8.0, 14.0, -29.0),
-    new THREE.Vector3(-1.5, 13.6, -29.0),
+    new THREE.Vector3(8.0, 15.8, -29.0),
+    new THREE.Vector3(-1.5, 14.0, -29.0),
   );
   const remoteSeg3 = new THREE.QuadraticBezierCurve3(
-    new THREE.Vector3(-1.5, 13.6, -29.0),
-    new THREE.Vector3(-0.8, 10.2, -24.2),
-    new THREE.Vector3(0.0, 6.8, -19.5),
+    new THREE.Vector3(-1.5, 14.0, -29.0),
+    new THREE.Vector3(-0.8, 10.6, -24.2),
+    new THREE.Vector3(0.0, 6.9, -19.5),
   );
   const remoteTubeMat = new THREE.MeshBasicMaterial({
     color: 0x22C55E,
@@ -2015,22 +2362,35 @@ export function createSchoolCampusEnvironment(scene) {
     seed: 963,
   });
   mrRight.position.set(5.35, 2.3, 0);
-  const mrRoof = createFacetedMesh(new THREE.BoxGeometry(11.6, 0.34, 9.4), 0x1E294B, {
+  const mrRoof = createFacetedMesh(new THREE.BoxGeometry(11.6, 0.34, 9.4), 0xECE8DF, {
     variance: 0.02,
     seed: 964,
   });
   mrRoof.position.set(0, 4.72, 0);
   meetingRoom.add(mrBack, mrLeft, mrRight, mrRoof);
 
-  // Conference table + tabletop mini laptops, notebooks & coffee cups + corner indoor plant + wood slat wall
-  const confTable = createFacetedMesh(createBeveledBoxGeometry(4.4, 0.16, 1.85, 0.03), 0xB07A4F, {
+  // Conference table (sized cleanly for seated meeting characters!) + 3 swivel office meeting chairs + laptops & coffee cups
+  const confTable = createFacetedMesh(createBeveledBoxGeometry(3.85, 0.14, 1.72, 0.03), 0xB07A4F, {
     variance: 0.03,
     seed: 965,
   });
-  confTable.position.set(0, 0.96, 0.65);
-  const confBase = createFacetedMesh(new THREE.BoxGeometry(3.2, 0.86, 0.8), 0x7A4F2E, { seed: 966 });
-  confBase.position.set(0, 0.52, 0.65);
+  confTable.position.set(0, 0.84, 0.52);
+  const confBase = createFacetedMesh(new THREE.BoxGeometry(2.55, 0.72, 0.72), 0x7A4F2E, { seed: 966 });
+  confBase.position.set(0, 0.45, 0.52);
   meetingRoom.add(confTable, confBase);
+
+  // 3 Ergonomic Meeting Chairs positioned around the conference table (all 3 cleanly visible inside 9:16 portrait frame!)
+  const meetChairSpecs = [
+    { x: -1.42, z: 1.38, ry: Math.PI * 0.78, col: 0x334155, seed: 1510 },
+    { x: 0.0, z: 1.88, ry: Math.PI, col: 0x4C1D95, seed: 1525 },
+    { x: 1.42, z: 1.38, ry: -Math.PI * 0.78, col: 0x334155, seed: 1540 },
+  ];
+  meetChairSpecs.forEach((mc) => {
+    const chair = createMeetingChair(mc.col, mc.seed);
+    chair.position.set(mc.x, 0.18, mc.z);
+    chair.rotation.y = mc.ry;
+    meetingRoom.add(chair);
+  });
 
   // Subtle decorative wood-slat accent panel framing the big DM TV
   for (let s = -4; s <= 4; s++) {
@@ -2044,19 +2404,19 @@ export function createSchoolCampusEnvironment(scene) {
   }
 
   // Woven carpet + tabletop open laptop, notebooks & coffee mugs + warm linear pendant light + corner flowering plant
-  const mrRug = createFacetedMesh(new THREE.BoxGeometry(6.4, 0.03, 4.2), 0xE2E8F0, {
+  const mrRug = createFacetedMesh(new THREE.BoxGeometry(6.4, 0.03, 4.4), 0xE2E8F0, {
     variance: 0.02,
     seed: 971,
     castShadow: false,
   });
-  mrRug.position.set(0, 0.20, 0.55);
+  mrRug.position.set(0, 0.20, 0.65);
   meetingRoom.add(mrRug);
 
   // Open silver conference laptop on center of meeting table
   const mrLapBase = createFacetedMesh(new THREE.BoxGeometry(0.62, 0.03, 0.42), 0x94A3B8, { seed: 972 });
-  mrLapBase.position.set(0, 1.06, 0.65);
+  mrLapBase.position.set(0, 0.93, 0.65);
   const mrLapLid = createFacetedMesh(new THREE.BoxGeometry(0.62, 0.40, 0.03), 0x64748B, { seed: 973 });
-  mrLapLid.position.set(0, 1.24, 0.45);
+  mrLapLid.position.set(0, 1.11, 0.45);
   mrLapLid.rotation.x = -0.18;
   meetingRoom.add(mrLapBase, mrLapLid);
 
@@ -2073,15 +2433,15 @@ export function createSchoolCampusEnvironment(scene) {
   mrPendantGlow.position.set(0, 4.12, 0.55);
   meetingRoom.add(mrPendant, mrPendantGlow);
 
-  [-1.25, 1.25].forEach((mx, idx) => {
+  [-1.35, 1.35].forEach((mx, idx) => {
     const nb = createFacetedMesh(new THREE.BoxGeometry(0.45, 0.035, 0.34), idx === 0 ? 0x6D28D9 : 0x0F2044, {
       seed: 975 + idx,
     });
-    nb.position.set(mx, 1.06, 0.72);
+    nb.position.set(mx, 0.93, 0.72);
     const cup = createFacetedMesh(new THREE.CylinderGeometry(0.06, 0.055, 0.13, 7), 0xFFFFFF, {
       seed: 977 + idx,
     });
-    cup.position.set(mx + 0.35, 1.10, 0.55);
+    cup.position.set(mx + (idx === 0 ? 0.38 : -0.38), 0.98, 0.55);
     meetingRoom.add(nb, cup);
   });
 
@@ -2144,16 +2504,20 @@ export function createSchoolCampusEnvironment(scene) {
     variance: 0.015,
     seed: 970,
   });
-  tvFrame.position.set(0, 2.55, -3.95);
+  tvFrame.position.set(0, 2.86, -3.95);
   const tvFace = new THREE.Mesh(
     new THREE.PlaneGeometry(4.22, 2.78),
     new THREE.MeshBasicMaterial({ map: dmTvTex }),
   );
-  tvFace.position.set(0, 2.55, -3.82);
+  tvFace.position.set(0, 2.86, -3.82);
   meetingRoom.add(tvFrame, tvFace);
 
   return {
     root,
+    sky,
+    daySunGroup,
+    sunCoreMat,
+    sunHaloMat,
     flagCloth,
     labSignMeshes,
     serverRoom,
@@ -2163,8 +2527,17 @@ export function createSchoolCampusEnvironment(scene) {
     dapodikBoard,
     eraporBoard,
     scheduleBoardGroup,
+    shiftClockHour,
+    shiftClockMinute,
+    todBadges,
     examClassroom,
+    examChalkboardGroup,
     examSeatCoords,
+    classroomScoreScreen,
+    teachersRoom,
+    teacherRoomRack,
+    teacherRoomSeatCoords,
+    teacherRoomPulses,
     internetCloudGroup,
     ispTower,
     routeIspCurve,
@@ -2173,8 +2546,16 @@ export function createSchoolCampusEnvironment(scene) {
     internetTubeB,
     internetTubeMat,
     internetPackets,
+    studentInternetGroup,
+    studentOriginCoords,
+    studentUplinkMat,
+    studentUplinkPackets,
+    studentLoadingRings,
+    bottleneckRing,
+    bottleneckRingMat,
     lanPulses,
     wifiGroup,
+    wifiAps,
     wifiRings,
     wifiPulses,
     scoreBoardGroup,

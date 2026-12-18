@@ -1131,17 +1131,17 @@ export function createServerRoomHardware(seed = 860) {
   floorLed.position.set(0, 0.24, -4.02);
   g.add(floorLed);
 
-  // Floor-standing UPS backup unit beside main rack
+  // Floor-standing UPS backup unit beside main rack (generously clear of Scene 7 lineup characters)
   const ups = createFacetedMesh(createBeveledBoxGeometry(0.58, 0.96, 0.64, 0.025), 0x1E293B, {
     variance: 0.025,
     seed,
   });
-  ups.position.set(-2.35, 0.66, -3.1);
+  ups.position.set(-3.05, 0.66, -3.15);
   const upsLcd = new THREE.Mesh(
     new THREE.BoxGeometry(0.24, 0.12, 0.02),
     new THREE.MeshBasicMaterial({ color: 0x22C55E }),
   );
-  upsLcd.position.set(-2.35, 0.92, -2.77);
+  upsLcd.position.set(-3.05, 0.92, -2.82);
   g.add(ups, upsLcd);
 
   // Secondary wall-mounted network patch switch cabinet on right back wall
@@ -1245,3 +1245,172 @@ export function createClassroomCeilingSet(seed = 1270) {
 
   return g;
 }
+
+/**
+ * Recognizable 3D School WiFi Access Point / Router with dual antennas, glowing status LEDs,
+ * and a large pulsing 3D WiFi Signal Arc Icon hovering above it so WiFi clearly looks ON!
+ */
+export function createWifiAccessPoint(scale = 1, seed = 980) {
+  const g = new THREE.Group();
+
+  // Mounting mast & base bracket
+  const mast = createFacetedMesh(new THREE.CylinderGeometry(0.08, 0.10, 0.75, 6), 0x334155, {
+    seed,
+  });
+  mast.position.y = 0.35;
+  g.add(mast);
+
+  // Sleek white enterprise WiFi router chassis with dark navy front strip
+  const body = createFacetedMesh(createBeveledBoxGeometry(1.55, 0.36, 0.92, 0.04), 0xF8FAFC, {
+    variance: 0.02,
+    seed: seed + 1,
+  });
+  body.position.y = 0.85;
+  const frontBand = createFacetedMesh(new THREE.BoxGeometry(1.42, 0.16, 0.06), 0x0F2044, {
+    seed: seed + 2,
+  });
+  frontBand.position.set(0, 0.85, 0.46);
+  g.add(body, frontBand);
+
+  // Dual angled WiFi antennas on left & right (bold & instantly recognizable from aerial camera)
+  [-0.58, 0.58].forEach((ax, idx) => {
+    const ant = createFacetedMesh(new THREE.CylinderGeometry(0.055, 0.075, 1.35, 6), 0x1E293B, {
+      seed: seed + 5 + idx,
+    });
+    ant.position.set(ax, 1.56, -0.14);
+    ant.rotation.z = idx === 0 ? 0.24 : -0.24;
+    const tip = new THREE.Mesh(
+      new THREE.OctahedronGeometry(0.12, 0),
+      new THREE.MeshBasicMaterial({ color: 0x38BDF8 }),
+    );
+    tip.position.set(ax + (idx === 0 ? -0.16 : 0.16), 2.22, -0.14);
+    g.add(ant, tip);
+  });
+
+  // 3 bright glowing status LEDs on router front (Power green, WiFi cyan, 5G purple)
+  const leds = [];
+  const ledColors = [0x22C55E, 0x38BDF8, 0xA855F7];
+  ledColors.forEach((col, i) => {
+    const mat = new THREE.MeshBasicMaterial({ color: col });
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.075, 0.04), mat);
+    led.position.set(-0.36 + i * 0.36, 0.85, 0.50);
+    g.add(led);
+    leds.push({ mat, baseColor: col, idx: i });
+  });
+
+  // Prominent glowing 3D WiFi Signal Icon (bottom dot + 3 concentric luminous arcs) right above the router!
+  const iconGroup = new THREE.Group();
+  iconGroup.position.set(0, 1.55, 0.05);
+
+  const dotMat = new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.20, 8, 8), dotMat);
+  iconGroup.add(dot);
+
+  const arcs = [];
+  const arcConfigs = [
+    { r: 0.62, tube: 0.10, col: 0x38BDF8 },
+    { r: 1.08, tube: 0.11, col: 0x8B5CF6 },
+    { r: 1.54, tube: 0.11, col: 0x22C55E },
+  ];
+  arcConfigs.forEach((cfg, idx) => {
+    // 110-degree upward curved arc centered at +Y (PI/2)
+    const arcGeo = new THREE.TorusGeometry(cfg.r, cfg.tube, 6, 20, Math.PI * 0.62);
+    const arcMat = new THREE.MeshBasicMaterial({
+      color: cfg.col,
+      transparent: true,
+      opacity: 0.95,
+    });
+    const arcMesh = new THREE.Mesh(arcGeo, arcMat);
+    arcMesh.rotation.z = Math.PI * 0.19; // Centers the 0.62*PI arc symmetrically pointing UP!
+    iconGroup.add(arcMesh);
+    arcs.push({ mesh: arcMesh, mat: arcMat, idx });
+  });
+
+  g.add(iconGroup);
+  g.scale.setScalar(scale);
+  g.userData = { leds, arcs, dotMat, iconGroup };
+  return g;
+}
+
+/**
+ * Low-poly swivel office/meeting chair (kursi rapat & ruang guru) sized cleanly for seated chibis.
+ */
+export function createMeetingChair(seatColor = 0x334155, seed = 1010) {
+  const g = new THREE.Group();
+
+  // Base pedestal + 4 star legs
+  const post = createFacetedMesh(new THREE.CylinderGeometry(0.05, 0.06, 0.34, 6), 0x1E293B, {
+    seed,
+  });
+  post.position.y = 0.21;
+  g.add(post);
+
+  for (let i = 0; i < 4; i++) {
+    const ang = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const leg = createFacetedMesh(new THREE.BoxGeometry(0.42, 0.055, 0.065), 0x1E293B, {
+      seed: seed + 1 + i,
+    });
+    leg.position.set(Math.cos(ang) * 0.18, 0.05, Math.sin(ang) * 0.18);
+    leg.rotation.y = -ang;
+    g.add(leg);
+  }
+
+  // Wide cushioned armless seat + cleanly offset backrest (zero arm/hijab/skirt clipping for seated chibis!)
+  const seat = createFacetedMesh(createBeveledBoxGeometry(0.66, 0.085, 0.58, 0.02), seatColor, {
+    variance: 0.025,
+    seed: seed + 6,
+  });
+  seat.position.set(0, 0.40, 0.02);
+
+  const spine = createFacetedMesh(new THREE.BoxGeometry(0.10, 0.34, 0.06), 0x1E293B, {
+    seed: seed + 8,
+  });
+  spine.position.set(0, 0.56, -0.29);
+
+  const backrest = createFacetedMesh(createBeveledBoxGeometry(0.56, 0.46, 0.08, 0.02), seatColor, {
+    variance: 0.025,
+    seed: seed + 7,
+  });
+  backrest.position.set(0, 0.72, -0.31);
+  backrest.rotation.x = -0.10;
+
+  g.add(seat, spine, backrest);
+  return g;
+}
+
+/**
+ * Crisp open silver/navy laptop with glowing screen texture (Dapodik, e-Rapor, or Live CBT Scores).
+ */
+export function createOpenLaptop(screenTex = null, seed = 1030) {
+  const g = new THREE.Group();
+
+  const base = createFacetedMesh(new THREE.BoxGeometry(0.76, 0.038, 0.50), 0x94A3B8, {
+    variance: 0.015,
+    seed,
+  });
+  base.position.y = 0.02;
+  const keyboard = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.64, 0.32),
+    new THREE.MeshBasicMaterial({ color: 0x334155 }),
+  );
+  keyboard.rotation.x = -Math.PI / 2;
+  keyboard.position.set(0, 0.041, 0.02);
+
+  const lid = createFacetedMesh(new THREE.BoxGeometry(0.76, 0.52, 0.036), 0x1E293B, {
+    variance: 0.015,
+    seed: seed + 1,
+  });
+  lid.position.set(0, 0.26, -0.24);
+  lid.rotation.x = -0.18;
+
+  const screenMat = screenTex
+    ? new THREE.MeshBasicMaterial({ map: screenTex })
+    : new THREE.MeshBasicMaterial({ color: 0x38BDF8 });
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.44), screenMat);
+  screen.position.set(0, 0.26, -0.215);
+  screen.rotation.x = -0.18;
+
+  g.add(base, keyboard, lid, screen);
+  return g;
+}
+

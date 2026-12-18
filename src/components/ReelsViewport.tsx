@@ -182,7 +182,7 @@ export default function ReelsViewport({
     rimLight.position.set(-14, 28, -42);
     scene.add(rimLight);
 
-    const director = createReelsDirector(scene, camera);
+    const director = createReelsDirector(scene, camera, { keyLight, hemiLight });
 
     const drawAt = (t: number) => {
       if (isCoverMode) {
